@@ -183,3 +183,38 @@ resource "azurerm_cosmosdb_mongo_collection" "mongodb_collections_rdb" {
   timeouts {
   }
 }
+
+data "azurerm_key_vault_secret" "mongodb_primary_connection_string" {
+  name         = "mongodb-primary-connection-string"
+  key_vault_id = data.azurerm_key_vault.domain_kv.id
+}
+
+locals {
+  rdb_initiative_configs = {
+    (var.bonus_decoder_initiative_id) = "${path.module}/rdb_initiatives/bonus_decoder.json"
+    (var.bonus_elettrodomestici_initiative_id) = "${path.module}/rdb_initiatives/bonus_elettrodomestici.json"
+  }
+}
+
+resource "terraform_data" "rdb_initiative_config" {
+  for_each         = local.rdb_initiative_configs
+  triggers_replace = filesha256(each.value)
+
+  provisioner "local-exec" {
+    command = "python3 ${abspath("${path.module}/../../../scripts/rdb_upsert_initiative_config.py")}"
+    interpreter = ["/bin/bash", "-c"]
+    environment = {
+      MONGO_CS         = data.azurerm_key_vault_secret.mongodb_primary_connection_string.value
+      MONGO_DB_NAME    = azurerm_cosmosdb_mongo_database.rdb.name
+      MONGO_COLLECTION = "initiatives_config"
+      DOC_ID           = each.key
+      DOC_FILE         = each.value
+    }
+  }
+
+  depends_on = [
+    azurerm_cosmosdb_mongo_database.rdb,
+    azurerm_cosmosdb_mongo_collection.mongodb_collections_rdb,
+    azurerm_key_vault_secret.cosmosdb_account_mongodb_primary_connection_strings
+  ]
+}
