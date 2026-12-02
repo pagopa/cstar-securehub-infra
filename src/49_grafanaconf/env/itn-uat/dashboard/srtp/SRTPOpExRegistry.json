@@ -294,7 +294,7 @@
         "pieType": "pie",
         "reduceOptions": {
           "calcs": [],
-          "fields": "/^Conteggio$",
+          "fields": "/^Conteggio$/",
           "values": true
         },
         "sort": "desc",
@@ -312,6 +312,7 @@
             "mode": "raw",
             "query": "AzureDiagnostics\n| where $__timeFilter(TimeGenerated)\n| where requestUri_s startswith '/rtp/service-providers/registry'\n| where httpMethod_s == \"GET\"\n| summarize Conteggio = count() by [\"Status code\"] = tostring(toint(httpStatus_d))",
             "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
               "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
             ],
             "resultFormat": "table",
@@ -422,6 +423,7 @@
             "mode": "raw",
             "query": "let _bin = max_of(coalesce(totimespan(\"$registry_bin_size\"), 1h), bin(($__timeTo() - $__timeFrom()) / 19999, 1s) + 1s);\nAzureDiagnostics\n| where $__timeFilter(TimeGenerated)\n| where requestUri_s startswith '/rtp/service-providers/registry'\n| where httpMethod_s == \"GET\"\n| extend Series = iff(toint(httpStatus_d) == 200, \"✅ Successo\", \"❌ Fallimento\")\n| make-series Count = count() default = 0 on TimeGenerated from bin($__timeFrom(), _bin) to $__timeTo() step _bin by Series\n| mv-expand TimeGenerated to typeof(datetime), Count to typeof(long)\n| order by TimeGenerated asc",
             "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
               "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
             ],
             "resultFormat": "time_series",
