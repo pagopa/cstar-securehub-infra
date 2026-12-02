@@ -40,7 +40,6 @@ module "storage_idpay_refund" {
 locals {
   idpay_containers = [
     "refund",
-    "refund-storage",
     "merchant",
     "invoices",
     "reward-batches",
