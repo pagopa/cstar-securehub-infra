@@ -191,7 +191,7 @@ data "azurerm_key_vault_secret" "mongodb_primary_connection_string" {
 
 locals {
   rdb_initiative_configs = {
-    (var.bonus_decoder_initiative_id) = "${path.module}/rdb_initiatives/bonus_decoder.json"
+    (var.bonus_decoder_initiative_id)          = "${path.module}/rdb_initiatives/bonus_decoder.json"
     (var.bonus_elettrodomestici_initiative_id) = "${path.module}/rdb_initiatives/bonus_elettrodomestici.json"
   }
 }
@@ -201,7 +201,7 @@ resource "terraform_data" "rdb_initiative_config" {
   triggers_replace = filesha256(each.value)
 
   provisioner "local-exec" {
-    command = "python3 ${abspath("${path.module}/../../../scripts/rdb_upsert_initiative_config.py")}"
+    command     = "python3 ${abspath("${path.module}/../../../scripts/rdb_upsert_initiative_config.py")}"
     interpreter = ["/bin/bash", "-c"]
     environment = {
       MONGO_CS         = data.azurerm_key_vault_secret.mongodb_primary_connection_string.value
