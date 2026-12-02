@@ -203,3 +203,35 @@ resource "azapi_resource" "idpay_onboarding_census" {
     azurerm_role_assignment.adf_can_access_onboarding_census_storage
   ]
 }
+
+# path to the conditional update / revoke transactions pipeline (EBE-407 / BND-2766)
+locals {
+  pipeline_reward_trx_conditional_update_file = "${path.module}/data_factory_pipelines/templated/idpay_reward_trx_conditional_update.json"
+  pipeline_reward_trx_conditional_update_json = jsondecode(templatefile(local.pipeline_reward_trx_conditional_update_file, {
+    env_short = var.env_short
+  }))
+}
+
+resource "azapi_resource" "idpay_reward_trx_conditional_update" {
+  type      = "Microsoft.DataFactory/factories/pipelines@2018-06-01"
+  name      = local.pipeline_reward_trx_conditional_update_json.name
+  parent_id = data.azurerm_data_factory.data_factory.id
+
+  body = {
+    properties = {
+      description = local.pipeline_reward_trx_conditional_update_json.properties.description
+      concurrency = local.pipeline_reward_trx_conditional_update_json.properties.concurrency
+      activities  = local.pipeline_reward_trx_conditional_update_json.properties.activities
+      variables   = local.pipeline_reward_trx_conditional_update_json.properties.variables
+      parameters  = local.pipeline_reward_trx_conditional_update_json.properties.parameters
+      annotations = local.pipeline_reward_trx_conditional_update_json.properties.annotations
+    }
+  }
+
+  depends_on = [
+    azurerm_data_factory_custom_dataset.datasets,
+    azurerm_data_factory_linked_custom_service.idpay_blob_storage_trx_report_linked_service,
+    module.adf_linked_service
+  ]
+}
+

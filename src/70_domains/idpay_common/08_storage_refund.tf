@@ -44,7 +44,8 @@ locals {
     "invoices",
     "reward-batches",
     "report-transactions",
-    "report-user-details"
+    "report-user-details",
+    "revoked-transactions"
   ]
 }
 

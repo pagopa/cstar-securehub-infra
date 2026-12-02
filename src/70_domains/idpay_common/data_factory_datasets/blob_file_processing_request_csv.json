@@ -1,0 +1,68 @@
+{
+  "name": "blob_file_processing_request_csv",
+  "properties": {
+    "description": "CSV caricato dall'operatore per la richiesta di decadimento transazioni (IdTransazione,CodiceVoucher,IdEsercente)",
+    "linkedServiceName": {
+      "referenceName": "${domain}-report-trx-blob-storage-ls",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "containerName": {
+        "type": "String",
+        "defaultValue": "revoked-transactions"
+      },
+      "initiativeId": {
+        "type": "String"
+      },
+      "requestId": {
+        "type": "String"
+      },
+      "requestFileName": {
+        "type": "String"
+      }
+    },
+    "annotations": [
+      "File Processing",
+      "IdPay"
+    ],
+    "type": "DelimitedText",
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobStorageLocation",
+        "fileName": {
+          "value": "@dataset().requestFileName",
+          "type": "Expression"
+        },
+        "folderPath": {
+          "value": "@concat('initiative/', dataset().initiativeId, '/file-processing/', dataset().requestId, '/request')",
+          "type": "Expression"
+        },
+        "container": {
+          "value": "@dataset().containerName",
+          "type": "Expression"
+        }
+      },
+      "columnDelimiter": ",",
+      "escapeChar": "\\",
+      "firstRowAsHeader": true,
+      "quoteChar": "\"",
+      "encodingName": "UTF-8"
+    },
+    "schema": [
+      {
+        "name": "IdTransazione",
+        "type": "String"
+      },
+      {
+        "name": "CodiceVoucher",
+        "type": "String"
+      },
+      {
+        "name": "IdEsercente",
+        "type": "String"
+      }
+    ]
+  },
+  "type": "Microsoft.DataFactory/factories/datasets"
+}
+

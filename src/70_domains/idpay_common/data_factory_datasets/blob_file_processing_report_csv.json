@@ -1,0 +1,76 @@
+{
+  "name": "blob_file_processing_report_csv",
+  "properties": {
+    "description": "CSV report degli errori/scarti generato in caso di elaborazione parziale (PARTIAL) delle richieste di decadimento transazioni",
+    "linkedServiceName": {
+      "referenceName": "${domain}-report-trx-blob-storage-ls",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "containerName": {
+        "type": "String",
+        "defaultValue": "revoked-transactions"
+      },
+      "initiativeId": {
+        "type": "String"
+      },
+      "requestId": {
+        "type": "String"
+      },
+      "reportFileName": {
+        "type": "String"
+      }
+    },
+    "annotations": [
+      "File Processing",
+      "IdPay"
+    ],
+    "type": "DelimitedText",
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobStorageLocation",
+        "fileName": {
+          "value": "@dataset().reportFileName",
+          "type": "Expression"
+        },
+        "folderPath": {
+          "value": "@concat('initiative/', dataset().initiativeId, '/file-processing/', dataset().requestId, '/report')",
+          "type": "Expression"
+        },
+        "container": {
+          "value": "@dataset().containerName",
+          "type": "Expression"
+        }
+      },
+      "columnDelimiter": ",",
+      "escapeChar": "\\",
+      "firstRowAsHeader": true,
+      "quoteChar": "\"",
+      "encodingName": "UTF-8"
+    },
+    "schema": [
+      {
+        "name": "IdTransazione",
+        "type": "String"
+      },
+      {
+        "name": "CodiceVoucher",
+        "type": "String"
+      },
+      {
+        "name": "IdEsercente",
+        "type": "String"
+      },
+      {
+        "name": "Esito",
+        "type": "String"
+      },
+      {
+        "name": "Motivazione",
+        "type": "String"
+      }
+    ]
+  },
+  "type": "Microsoft.DataFactory/factories/datasets"
+}
+
