@@ -473,7 +473,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 12
       },
@@ -488,7 +488,7 @@
           "azureLogAnalytics": {
             "dashboardTime": true,
             "mode": "raw",
-            "query": "AppTraces\n| where $__timeFilter(TimeGenerated)\n| where Message has \"registry_access\"\n| extend d = parse_json(Message)\n| where tostring(d.resource) == \"service_providers\"\n| summarize Occorrenze = count() by Subject = tostring(d.sub)\n| order by Occorrenze desc",
+            "query": "AppTraces\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Successfully retrieved technical service provider for service provider id:\"\n    or Message startswith \"Successfully retrieved service providers for tsp id:\"\n    or Message startswith \"Successfully transformed registry data\"\n    or Message startswith \"Successfully retrieved service provider data by ID\"\n| summarize [\"Accessi\"] = count() by [\"Microservizio\"] = AppRoleName\n| order by [\"Accessi\"] desc",
             "resources": [
               "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
             ],
@@ -504,9 +504,77 @@
           "subscription": "$subscription"
         }
       ],
-      "title": "✅ Accessi per Subject al Service Registry",
+      "title": "✅ Accessi con successo al Service Registry per microservizio",
       "type": "table",
-      "description": "Accessi per Subject (log registry_access, resource service_providers)."
+      "description": "Letture del Service Registry andate a buon fine, per microservizio (rtp-activator, rtp-sender, rtp-sender-v2), dai log applicativi."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "id": 5104,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "AppTraces\n| where $__timeFilter(TimeGenerated)\n| where SeverityLevel >= 3\n| where Message startswith \"Error retrieving technical service provider for service provider id:\"\n    or Message startswith \"Error retrieving service providers for tsp id:\"\n    or Message startswith \"Error retrieving registry data\"\n    or Message startswith \"Error retrieving service provider data\"\n| extend Errore = case(Message startswith \"Error retrieving technical service provider\", \"Recupero TSP per service provider id\", Message startswith \"Error retrieving service providers for tsp id\", \"Recupero SP per TSP id\", Message startswith \"Error retrieving service provider data\", \"Recupero SP per id\", \"Recupero registry completo\")\n| summarize [\"Errori\"] = count() by [\"Microservizio\"] = AppRoleName, [\"Errore\"] = Errore\n| order by [\"Errori\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "❌ Accessi falliti al Service Registry per microservizio",
+      "type": "table",
+      "description": "Letture del Service Registry fallite, per microservizio e tipo di errore, dai log applicativi."
     }
   ]
 }
