@@ -310,7 +310,7 @@
           "azureLogAnalytics": {
             "dashboardTime": true,
             "mode": "raw",
-            "query": "AppDependencies\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name == \"GET /rtpregistry/registry\"\n| summarize Conteggio = count() by [\"Status code\"] = tostring(ResultCode)",
+            "query": "AppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"/rtp/service-providers/registry\"\n| summarize Conteggio = count() by [\"Status code\"] = tostring(ResultCode)",
             "resources": [
               "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
               "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
@@ -421,7 +421,7 @@
           "azureLogAnalytics": {
             "dashboardTime": true,
             "mode": "raw",
-            "query": "let _bin = max_of(coalesce(totimespan(\"$registry_bin_size\"), 1h), bin(($__timeTo() - $__timeFrom()) / 19999, 1s) + 1s);\nAppDependencies\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name == \"GET /rtpregistry/registry\"\n| extend Series = iff(ResultCode == \"200\", \"✅ Successo\", \"❌ Fallimento\")\n| make-series Count = count() default = 0 on TimeGenerated from bin($__timeFrom(), _bin) to $__timeTo() step _bin by Series\n| mv-expand TimeGenerated to typeof(datetime), Count to typeof(long)\n| order by TimeGenerated asc",
+            "query": "let _bin = max_of(coalesce(totimespan(\"$registry_bin_size\"), 1h), bin(($__timeTo() - $__timeFrom()) / 19999, 1s) + 1s);\nAppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"/rtp/service-providers/registry\"\n| extend Series = iff(ResultCode == \"200\", \"✅ Successo\", \"❌ Fallimento\")\n| make-series Count = count() default = 0 on TimeGenerated from bin($__timeFrom(), _bin) to $__timeTo() step _bin by Series\n| mv-expand TimeGenerated to typeof(datetime), Count to typeof(long)\n| order by TimeGenerated asc",
             "resources": [
               "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
               "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
@@ -626,7 +626,7 @@
           "azureLogAnalytics": {
             "dashboardTime": true,
             "mode": "raw",
-            "query": "AppDependencies\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name == \"GET /rtpregistry/registry\"\n| extend Subject = tostring(Properties[\"Request-X-JWT-Subject\"])\n| summarize\n    [\"Accessi\"] = count(),\n    [\"Successi\"] = countif(ResultCode == \"200\"),\n    [\"Fallimenti\"] = countif(ResultCode != \"200\"),\n    [\"Ultimo accesso\"] = max(TimeGenerated)\n    by [\"Subject\"] = iff(Subject == \"\", \"-\", Subject)\n| extend [\"Ultimo accesso\"] = format_datetime([\"Ultimo accesso\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Accessi\"] desc",
+            "query": "let deps =\n    AppDependencies\n    | where $__timeFilter(TimeGenerated)\n    | where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n    | where Name == \"GET /rtpregistry/registry\"\n    | extend Subject = tostring(Properties[\"Request-X-JWT-Subject\"])\n    | summarize Subject = any(Subject) by OperationId;\n\nAppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"/rtp/service-providers/registry\"\n| join kind=leftouter deps on OperationId\n| summarize\n    [\"Accessi\"] = count(),\n    [\"Successi\"] = countif(ResultCode == \"200\"),\n    [\"Fallimenti\"] = countif(ResultCode != \"200\"),\n    [\"Ultimo accesso\"] = max(TimeGenerated)\n    by [\"Subject\"] = iff(Subject == \"\", \"-\", Subject)\n| extend [\"Ultimo accesso\"] = format_datetime([\"Ultimo accesso\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Accessi\"] desc",
             "resources": [
               "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
               "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
@@ -645,7 +645,7 @@
       ],
       "title": "Subject dei token che hanno chiamato il Service Registry",
       "type": "table",
-      "description": "Accessi a GET /rtp/service-providers/registry per subject del token JWT (letto da APIM)."
+      "description": "Richieste frontend APIM a GET /rtp/service-providers/registry per subject del token JWT (letto dalla chiamata al backend, \"-\" se la richiesta è respinta prima dell'inoltro)."
     }
   ]
 }
