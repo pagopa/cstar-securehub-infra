@@ -247,7 +247,7 @@
       },
       "id": 5100,
       "panels": [],
-      "title": "Service Registry · Accessi (GET /rtp/service-providers/registry)",
+      "title": "Service Registry",
       "type": "row"
     },
     {
