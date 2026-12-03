@@ -577,6 +577,75 @@
       "title": "❌ Accessi falliti al Service Registry per microservizio",
       "type": "table",
       "description": "Letture del Service Registry fallite, per microservizio e tipo di errore, dai log applicativi."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "id": 5105,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "AppDependencies\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name == \"GET /rtpregistry/registry\"\n| extend Subject = tostring(Properties[\"Request-X-JWT-Subject\"])\n| summarize\n    [\"Accessi\"] = count(),\n    [\"Successi\"] = countif(ResultCode == \"200\"),\n    [\"Fallimenti\"] = countif(ResultCode != \"200\"),\n    [\"Ultimo accesso\"] = max(TimeGenerated)\n    by [\"Subject\"] = iff(Subject == \"\", \"-\", Subject)\n| extend [\"Ultimo accesso\"] = format_datetime([\"Ultimo accesso\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Accessi\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "Subject dei token che hanno chiamato il Service Registry",
+      "type": "table",
+      "description": "Accessi a GET /rtp/service-providers/registry per subject del token JWT (letto da APIM)."
     }
   ]
 }
