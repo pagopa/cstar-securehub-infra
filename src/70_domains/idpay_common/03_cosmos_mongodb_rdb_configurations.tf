@@ -215,7 +215,8 @@ resource "terraform_data" "rdb_initiative_config" {
     command     = <<-EOT
       set -euo pipefail
       REPO_ROOT="${abspath("${path.module}/../../..")}"
-      VENV_DIR="/tmp/rdb_upsert_venv"
+      VENV_DIR="$(mktemp -d /tmp/rdb_upsert_venv.XXXXXX)"
+      trap 'rm -rf "$VENV_DIR"' EXIT
       python3 -m venv "$VENV_DIR"
       "$VENV_DIR/bin/pip" install --quiet --disable-pip-version-check -r "$REPO_ROOT/scripts/requirements.txt"
       "$VENV_DIR/bin/python3" "$REPO_ROOT/scripts/rdb_upsert_initiative_config.py"
