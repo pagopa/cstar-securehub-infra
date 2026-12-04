@@ -212,7 +212,14 @@ resource "terraform_data" "rdb_initiative_config" {
   }
 
   provisioner "local-exec" {
-    command     = "python3 ${abspath("${path.module}/../../../scripts/rdb_upsert_initiative_config.py")}"
+    command     = <<-EOT
+      set -euo pipefail
+      REPO_ROOT="${abspath("${path.module}/../../..")}"
+      VENV_DIR="/tmp/rdb_upsert_venv"
+      python3 -m venv "$VENV_DIR"
+      "$VENV_DIR/bin/pip" install --quiet --disable-pip-version-check -r "$REPO_ROOT/scripts/requirements.txt"
+      "$VENV_DIR/bin/python3" "$REPO_ROOT/scripts/rdb_upsert_initiative_config.py"
+    EOT
     interpreter = ["/bin/bash", "-c"]
     environment = {
       MONGO_CS         = data.azurerm_key_vault_secret.mongodb_primary_connection_string.value
