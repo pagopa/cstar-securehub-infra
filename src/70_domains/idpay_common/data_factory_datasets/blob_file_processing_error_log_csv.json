@@ -9,9 +9,12 @@
     "parameters": {
       "containerName": {
         "type": "String",
-        "defaultValue": "revoked-transactions"
+        "defaultValue": "refund"
       },
       "initiativeId": {
+        "type": "String"
+      },
+      "merchantId": {
         "type": "String"
       },
       "requestId": {
@@ -34,7 +37,7 @@
           "type": "Expression"
         },
         "folderPath": {
-          "value": "@concat('initiative/', dataset().initiativeId, '/file-processing/', dataset().requestId, '/log')",
+          "value": "@concat('initiative/', dataset().initiativeId, '/merchant/', dataset().merchantId, '/revoked/', dataset().requestId, '/log')",
           "type": "Expression"
         },
         "container": {
