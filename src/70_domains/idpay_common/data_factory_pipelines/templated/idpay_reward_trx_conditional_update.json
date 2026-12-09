@@ -564,7 +564,7 @@
                       "type": "Expression"
                     },
                     "logFileName": {
-                      "value": "@concat(pipeline().RunId, '_errors.csv')",
+                      "value": "@concat(if(endswith(toLower(pipeline().parameters.requestFileName), '.csv'), substring(pipeline().parameters.requestFileName, 0, sub(length(pipeline().parameters.requestFileName), 4)), pipeline().parameters.requestFileName), '_', pipeline().RunId, '_errors.csv')",
                       "type": "Expression"
                     }
                   }
@@ -835,7 +835,7 @@
                 "type": "Expression"
               },
               "logFileName": {
-                "value": "@concat(pipeline().RunId, '_fatal_error.csv')",
+                "value": "@concat(if(endswith(toLower(pipeline().parameters.requestFileName), '.csv'), substring(pipeline().parameters.requestFileName, 0, sub(length(pipeline().parameters.requestFileName), 4)), pipeline().parameters.requestFileName), '_', pipeline().RunId, '_fatal_error.csv')",
                 "type": "Expression"
               }
             }
