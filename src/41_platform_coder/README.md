@@ -29,7 +29,8 @@ Reloading does not rotate database credentials or reset the admin password store
 
 The console uses the existing private NGINX Ingress. Public API/OpenAPI and policies belong to
 `cstar-securehub-infra-api-spec/src/mcshared`; the shared gateway belongs to `cstar-infrastructure/src/core`.
-Set the public root URL once through the private admin UI after installation.
+The PostSync settings Job sets the public root URL through the admin API using each environment's
+MCShared listener (for DEV: `https://api-mcshared.dev.cstar.pagopa.it/listmonk`).
 Credentials also reside in Terraform state: restrict access to the backend and saved plans.
 
 ### PARI SMTP rollout
@@ -104,7 +105,8 @@ Reloading does not rotate database credentials or reset the admin password store
 
 The console uses the existing private NGINX Ingress. Public API/OpenAPI and policies belong to
 `cstar-securehub-infra-api-spec/src/mcshared`; the shared gateway belongs to `cstar-infrastructure/src/core`.
-Set the public root URL once through the private admin UI after installation.
+The PostSync settings Job sets the public root URL through the admin API using each environment's
+MCShared listener (for DEV: `https://api-mcshared.dev.cstar.pagopa.it/listmonk`).
 Credentials also reside in Terraform state: restrict access to the backend and saved plans.
 
 See [deployment analysis and validation](../../docs/LISTMONK_AKS_DEPLOYMENT_ANALYSIS.md)
