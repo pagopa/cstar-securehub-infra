@@ -27,6 +27,12 @@ data "azurerm_log_analytics_workspace" "core_log_analytics_workspace" {
   resource_group_name = "${var.prefix}-${var.env_short}-monitor-rg"
 }
 
+# Data Explorer (ADX) cluster hosting the srtp database (managed in srtp_common)
+data "azurerm_kusto_cluster" "kusto_cluster" {
+  name                = "${local.product}-platform"
+  resource_group_name = "${local.product}-platform-data-rg"
+}
+
 #
 # RG
 #
