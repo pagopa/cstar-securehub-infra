@@ -234,4 +234,3 @@ resource "azapi_resource" "idpay_reward_trx_conditional_update" {
     module.adf_linked_service
   ]
 }
-
