@@ -58,7 +58,7 @@ locals {
         {
           SLACK_WEBHOOK_URL = data.azurerm_key_vault_secret.slack_webhook.value
           GIT_PAT           = try(data.azurerm_key_vault_secret.git_pat[0].value, "")
-          SONAR_TOKEN = try(data.azurerm_key_vault_secret.sonar_token[0].value, "")
+          SONAR_TOKEN       = try(data.azurerm_key_vault_secret.sonar_token[0].value, "")
         }
       ]
       repository_variables = []
