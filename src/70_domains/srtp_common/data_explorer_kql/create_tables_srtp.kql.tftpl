@@ -19,7 +19,8 @@
     serviceProviderCreditor: string,
     operationId: long,
     eventDispatcher: string,
-    operationDispatcherKey: string
+    operationDispatcherKey: string,
+    iuv: string
 )
 
 .create-merge table RtpEvents (
@@ -55,7 +56,8 @@
 '{"column":"serviceProviderCreditor","path":"$.serviceProviderCreditor","datatype":"string"},'
 '{"column":"operationId","path":"$.operationId","datatype":"long"},'
 '{"column":"eventDispatcher","path":"$.eventDispatcher","datatype":"string"},'
-'{"column":"operationDispatcherKey","path":"$.operationDispatcherKey","datatype":"string"}'
+'{"column":"operationDispatcherKey","path":"$.operationDispatcherKey","datatype":"string"},'
+'{"column":"iuv","path":"$.iuv","datatype":"string"}'
 ']'
 
 .create-or-alter table RtpEvents ingestion json mapping 'RtpEventsMapping'
