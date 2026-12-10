@@ -314,7 +314,7 @@
           "ifTrueActivities": [
             {
               "name": "WriteErrorReportCsv",
-              "description": "Esporta in streaming da PostgreSQL a Blob Storage il CSV delle sole righe KO (IdTransazione,CodiceVoucher,IdEsercente,Esito,Motivazione)",
+              "description": "Esporta in streaming da PostgreSQL a Blob Storage il CSV delle sole righe KO (IdTransazione,IdEsercente,CodiceVoucher,Esito,Motivazione)",
               "type": "Copy",
               "dependsOn": [],
               "policy": {
@@ -329,7 +329,7 @@
                 "source": {
                   "type": "PostgreSqlSource",
                   "query": {
-                    "value": "SELECT transaction_id AS \"IdTransazione\", trx_code AS \"CodiceVoucher\", merchant_id AS \"IdEsercente\", outcome AS \"Esito\", reason AS \"Motivazione\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' ORDER BY row_num;",
+                    "value": "SELECT transaction_id AS \"IdTransazione\", merchant_id AS \"IdEsercente\", trx_code AS \"CodiceVoucher\", outcome AS \"Esito\", reason AS \"Motivazione\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' ORDER BY row_num;",
                     "type": "Expression"
                   }
                 },
@@ -398,7 +398,7 @@
                 "source": {
                   "type": "PostgreSqlSource",
                   "query": {
-                    "value": "SELECT run_id AS \"RunId\", '@{replace(pipeline().parameters.requestId, '''', '''''')}' AS \"RequestId\", COALESCE(batch_no::text, '') AS \"BatchNo\", row_num::text AS \"RowNum\", transaction_id AS \"IdTransazione\", trx_code AS \"CodiceVoucher\", merchant_id AS \"IdEsercente\", outcome AS \"Esito\", reason AS \"Motivazione\", COALESCE(technical_detail, '') AS \"DettaglioTecnico\", to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"Timestamp\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' ORDER BY row_num;",
+                    "value": "SELECT run_id AS \"RunId\", '@{replace(pipeline().parameters.requestId, '''', '''''')}' AS \"RequestId\", COALESCE(batch_no::text, '') AS \"BatchNo\", row_num::text AS \"RowNum\", transaction_id AS \"IdTransazione\", merchant_id AS \"IdEsercente\", trx_code AS \"CodiceVoucher\", outcome AS \"Esito\", reason AS \"Motivazione\", COALESCE(technical_detail, '') AS \"DettaglioTecnico\", to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"Timestamp\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' ORDER BY row_num;",
                     "type": "Expression"
                   }
                 },
@@ -592,7 +592,7 @@
           "source": {
             "type": "PostgreSqlSource",
             "query": {
-              "value": "SELECT \"IdTransazione\", \"CodiceVoucher\", \"IdEsercente\", \"Esito\", \"Motivazione\" FROM (SELECT row_num AS sort_ord, transaction_id AS \"IdTransazione\", trx_code AS \"CodiceVoucher\", merchant_id AS \"IdEsercente\", outcome AS \"Esito\", reason AS \"Motivazione\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' UNION ALL SELECT 9223372036854775807::bigint AS sort_ord, '' AS \"IdTransazione\", '' AS \"CodiceVoucher\", '' AS \"IdEsercente\", 'KO' AS \"Esito\", 'Errore tecnico: si prega di riprovare' AS \"Motivazione\" WHERE NOT EXISTS (SELECT 1 FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO')) q ORDER BY sort_ord;",
+              "value": "SELECT \"IdTransazione\", \"IdEsercente\", \"CodiceVoucher\", \"Esito\", \"Motivazione\" FROM (SELECT row_num AS sort_ord, transaction_id AS \"IdTransazione\", merchant_id AS \"IdEsercente\", trx_code AS \"CodiceVoucher\", outcome AS \"Esito\", reason AS \"Motivazione\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' UNION ALL SELECT 9223372036854775807::bigint AS sort_ord, '' AS \"IdTransazione\", '' AS \"IdEsercente\", '' AS \"CodiceVoucher\", 'KO' AS \"Esito\", 'Errore tecnico: si prega di riprovare' AS \"Motivazione\" WHERE NOT EXISTS (SELECT 1 FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO')) q ORDER BY sort_ord;",
               "type": "Expression"
             }
           },

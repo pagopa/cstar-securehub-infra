@@ -73,11 +73,11 @@
         "type": "String"
       },
       {
-        "name": "CodiceVoucher",
+        "name": "IdEsercente",
         "type": "String"
       },
       {
-        "name": "IdEsercente",
+        "name": "CodiceVoucher",
         "type": "String"
       },
       {
