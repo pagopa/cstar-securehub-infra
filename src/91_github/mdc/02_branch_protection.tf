@@ -69,5 +69,9 @@ resource "github_repository_ruleset" "main" {
         alerts_threshold          = "errors"
       }
     }
+
+    copilot_code_review {
+      review_on_push = true
+    }
   }
 }

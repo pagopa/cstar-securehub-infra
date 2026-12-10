@@ -7,7 +7,7 @@ resource "azurerm_resource_group" "rg" {
 }
 
 module "cloudo" {
-  source = "git::https://github.com/pagopa/payments-ClouDO.git//src/core/iac?ref=8f3145cc288f5ffb7e8769ea617de8d16074e273" #0.30.0
+  source = "git::https://github.com/pagopa/payments-ClouDO.git//src/core/iac?ref=0ca211bfd194d50710dade7fcec8530922fa7315" #0.30.0
 
   prefix                    = local.product
   product_name              = var.prefix
