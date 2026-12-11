@@ -183,3 +183,57 @@ resource "azurerm_cosmosdb_mongo_collection" "mongodb_collections_rdb" {
   timeouts {
   }
 }
+
+data "azurerm_key_vault_secret" "mongodb_primary_connection_string" {
+  name         = "mongodb-primary-connection-string"
+  key_vault_id = data.azurerm_key_vault.domain_kv.id
+
+  depends_on = [
+    azurerm_key_vault_secret.cosmosdb_account_mongodb_primary_connection_strings
+  ]
+}
+
+locals {
+  rdb_initiative_configs = {
+    (var.bonus_decoder_initiative_id)          = "${path.module}/rdb_initiatives/bonus_decoder.json"
+    (var.bonus_elettrodomestici_initiative_id) = "${path.module}/rdb_initiatives/bonus_elettrodomestici.json"
+  }
+}
+
+resource "terraform_data" "rdb_initiative_config" {
+  for_each         = local.rdb_initiative_configs
+  triggers_replace = filesha256(each.value)
+
+  lifecycle {
+    replace_triggered_by = [
+      azurerm_cosmosdb_mongo_database.rdb,
+      azurerm_cosmosdb_mongo_collection.mongodb_collections_rdb["initiatives_config"],
+    ]
+  }
+
+  provisioner "local-exec" {
+    command     = <<-EOT
+      set -euo pipefail
+      REPO_ROOT="${abspath("${path.module}/../../..")}"
+      VENV_DIR="$(mktemp -d /tmp/rdb_upsert_venv.XXXXXX)"
+      trap 'rm -rf "$VENV_DIR"' EXIT
+      python3 -m venv "$VENV_DIR"
+      "$VENV_DIR/bin/pip" install --quiet --disable-pip-version-check -r "$REPO_ROOT/scripts/requirements.txt"
+      "$VENV_DIR/bin/python3" "$REPO_ROOT/scripts/rdb_upsert_initiative_config.py"
+    EOT
+    interpreter = ["/bin/bash", "-c"]
+    environment = {
+      MONGO_CS         = data.azurerm_key_vault_secret.mongodb_primary_connection_string.value
+      MONGO_DB_NAME    = azurerm_cosmosdb_mongo_database.rdb.name
+      MONGO_COLLECTION = "initiatives_config"
+      DOC_ID           = each.key
+      DOC_FILE         = each.value
+    }
+  }
+
+  depends_on = [
+    azurerm_cosmosdb_mongo_database.rdb,
+    azurerm_cosmosdb_mongo_collection.mongodb_collections_rdb,
+    azurerm_key_vault_secret.cosmosdb_account_mongodb_primary_connection_strings
+  ]
+}
