@@ -26,6 +26,7 @@ locals {
     image_tag                 = var.listmonk_configuration.image_tag
     replica_count             = var.listmonk_configuration.replica_count
     listmonk_ingress_hostname = local.listmonk_ingress_hostname
+    listmonk_root_url         = local.listmonk_root_url
     ingress_tls_secret_name   = replace(local.listmonk_ingress_hostname, ".", "-")
     postgres_db_name          = azurerm_postgresql_flexible_server_database.listmonk_db[0].name
     postgres_db_host          = module.keycloak_pgflex.fqdn
@@ -34,7 +35,7 @@ locals {
     postgres_ssl_mode         = var.listmonk_configuration.postgres_ssl_mode
     bootstrap_postgres_image  = var.listmonk_configuration.bootstrap_postgres_image
     smtp_enabled              = var.listmonk_configuration.smtp_enabled
-    smtp_setup_script         = trimspace(file("${path.module}/k8s/listmonk/configure-smtp.py"))
+    listmonk_settings_script  = trimspace(file("${path.module}/k8s/listmonk/configure-settings.py"))
   }) : null
 }
 
