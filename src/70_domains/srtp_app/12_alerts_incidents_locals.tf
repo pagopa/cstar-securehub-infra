@@ -75,7 +75,9 @@ locals {
         | where SeverityLevel == 3
         | where Message startswith "Error sending Rtp to be sent:"
         | where Message !contains "payer is not activated"
-        | summarize ImpactedUsers = count()
+        | where isnotempty(tostring(Properties.message_id))
+        | summarize Errors = count(), ImpactedMessages = dcount(tostring(Properties.message_id))
+        | extend ImpactedUsers = ImpactedMessages
       QUERY
     }
 
@@ -83,14 +85,17 @@ locals {
       label          = "Invio RFC"
       component      = "RTP-SENDER"
       importance     = "BASSA"
-      data_source_id = data.azurerm_log_analytics_workspace.core_log_analytics_workspace.id
-      location       = data.azurerm_log_analytics_workspace.core_log_analytics_workspace.location
+      data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
+      location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
-        AzureDiagnostics
-        | where requestUri_s contains "/rtp/rtps"
-        | where requestUri_s endswith "/cancel"
-        | where toint(httpStatus_d) >= 500
-        | summarize ImpactedUsers = count()
+        AppTraces
+        | where AppRoleName == "rtp-sender"
+        | where SeverityLevel == 3
+        | where Message startswith "Error cancel RTP:"
+        | where Message !contains "Cannot transition RTP"
+        | where isnotempty(tostring(Properties.message_id))
+        | summarize Errors = count(), ImpactedMessages = dcount(tostring(Properties.message_id))
+        | extend ImpactedUsers = ImpactedMessages
       QUERY
     }
 
@@ -101,21 +106,33 @@ locals {
       data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
       location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
-        let failed_activations = AppRequests
+        let failed_activations = materialize(AppRequests
           | where AppRoleName == "rtp-activator"
-          | where Name startswith "POST" and Name contains "activations" and Name !contains "takeover"
-          | where Success == false and ResultCode != "409"
-          | distinct OperationId;
-        let impacted_psps = AppTraces
+          | where Name startswith "POST " and Name endswith "/activations"
+          | where toint(ResultCode) >= 500 or ResultCode in ("0", "429")
+          | distinct OperationId);
+        let op_psp = AppTraces
           | where AppRoleName == "rtp-activator"
           | where OperationId in (failed_activations)
           | extend p = todynamic(Properties)
-          | extend psp = replace_regex(coalesce(tostring(p["sub_token"]), tostring(p["mdc.sub_token"])), @"[\r\n]+", "")
+          | extend psp = replace_regex(coalesce(tostring(p["sub_token"]), tostring(p["mdc.sub_token"])), @"\s+", "")
+          | where isnotempty(psp)
+          | summarize psp = take_any(psp) by OperationId;
+        let failed_with_psp = failed_activations
+          | join kind=leftouter op_psp on OperationId
+          | project OperationId, psp;
+        let impacted_psps = failed_with_psp
           | where isnotempty(psp)
           | distinct psp;
-        ${local.incident_adx_activations}
-        | where psp in (impacted_psps)
-        | summarize ImpactedUsers = sum(successful_activations)
+        let exposed_users = ${local.incident_adx_activations}
+          | where psp in (impacted_psps)
+          | summarize sum(successful_activations);
+        failed_with_psp
+        | summarize
+            FailedRequests   = count(),
+            ImpactedPsps     = dcountif(psp, isnotempty(psp)),
+            FailedWithoutPsp = countif(isempty(psp))
+        | extend ImpactedUsers = toscalar(exposed_users)
       QUERY
     }
 
@@ -126,12 +143,23 @@ locals {
       data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
       location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
-        AppRequests
-        | where AppRoleName == "rtp-activator"
-        | where Name has "DELETE" and Name contains "activations"
-        | where Success == false and ResultCode != "409"
-        | extend ActivationId = extract(@"activations/([^/?]+)", 1, Url)
-        | summarize ImpactedUsers = dcount(coalesce(ActivationId, OperationId))
+        let deletes = AppRequests
+          | where AppRoleName == "rtp-activator"
+          | where Name startswith "DELETE " and Name contains "/activations/"
+          | extend ActivationId = extract(@"activations/([^/?]+)", 1, Url)
+          | extend Key = coalesce(ActivationId, OperationId);
+        let failed = deletes
+          | where toint(ResultCode) >= 500 or ResultCode in ("0", "429");
+        let recovered = deletes
+          | where ResultCode == "204"
+          | join kind=inner (failed | summarize FirstFailure = min(TimeGenerated) by Key) on Key
+          | where TimeGenerated > FirstFailure
+          | distinct Key;
+        failed
+        | summarize
+            FailedRequests = count(),
+            ImpactedUsers  = dcount(Key)
+        | extend StillImpactedUsers = ImpactedUsers - toscalar(recovered | count)
       QUERY
     }
 
@@ -142,18 +170,23 @@ locals {
       data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
       location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
-        let excluded_takeovers = AppTraces
+        let takeovers = AppRequests
           | where AppRoleName == "rtp-activator"
-          | where Message startswith "OTP expired due to expiration time exceeded"
-              or Message startswith "Request rejected due to nonexistent OTP"
-          | distinct OperationId;
-        AppRequests
-        | where AppRoleName == "rtp-activator"
-        | where Name startswith "POST" and Name contains "takeover"
-        | where Success == false and ResultCode != "409"
-        | join kind=leftanti excluded_takeovers on OperationId
-        | extend ActivationId = extract(@"activations/([^/?]+)/takeover", 1, Url)
-        | summarize ImpactedUsers = dcount(coalesce(ActivationId, OperationId))
+          | where Name startswith "POST " and Name contains "/activations/takeover/"
+          | extend Otp = extract(@"activations/takeover/([^/?]+)", 1, Url)
+          | extend Key = coalesce(Otp, OperationId);
+        let failed = takeovers
+          | where toint(ResultCode) >= 500 or ResultCode in ("0", "429");
+        let recovered = takeovers
+          | where ResultCode == "201"
+          | join kind=inner (failed | summarize FirstFailure = min(TimeGenerated) by Key) on Key
+          | where TimeGenerated > FirstFailure
+          | distinct Key;
+        failed
+        | summarize
+            FailedRequests = count(),
+            ImpactedUsers  = dcount(Key)
+        | extend StillImpactedUsers = ImpactedUsers - toscalar(recovered | count)
       QUERY
     }
   }
