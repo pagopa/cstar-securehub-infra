@@ -51,9 +51,9 @@ resource "azapi_resource" "df_write_igrue_e56" {
 
 resource "azapi_resource" "idpay_igrue_payments_export" {
   schema_validation_enabled = false
-  type      = "Microsoft.DataFactory/factories/pipelines@2018-06-01"
-  name      = local.igrue_pipeline.name
-  parent_id = data.azurerm_data_factory.data_factory.id
+  type                      = "Microsoft.DataFactory/factories/pipelines@2018-06-01"
+  name                      = local.igrue_pipeline.name
+  parent_id                 = data.azurerm_data_factory.data_factory.id
 
   body = {
     properties = local.igrue_pipeline.properties
