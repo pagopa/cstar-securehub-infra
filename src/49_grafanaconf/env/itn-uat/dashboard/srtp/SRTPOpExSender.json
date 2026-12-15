@@ -5575,6 +5575,73 @@
           ],
           "title": "Elenco dei mismatch dei certificati",
           "type": "table"
+        },
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "footer": {
+                  "reducers": []
+                },
+                "inspect": false
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "text",
+                    "value": 0
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 418
+          },
+          "id": 2409,
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true
+          },
+          "pluginVersion": "12.4.13",
+          "targets": [
+            {
+              "azureLogAnalytics": {
+                "dashboardTime": true,
+                "mode": "raw",
+                "query": "AzureDiagnostics\n| where $__timeFilter(TimeGenerated)\n| where requestUri_s in ('/rtp/cb/v1/send', '/rtp/cb/v1/cancel')\n| where toint(httpStatus_d) == 500\n| project\n    TimeGenerated,\n    Endpoint = requestUri_s,\n    Status = toint(httpStatus_d),\n    BackendStatus = toint(column_ifexists(\"backendResponseCode_d\", real(null))),\n    ClientIP = column_ifexists(\"clientIp_s\", \"\"),\n    CorrelationId = column_ifexists(\"CorrelationId\", \"\"),\n    Errore = coalesce(column_ifexists(\"lastError_message_s\", \"\"), column_ifexists(\"lastError_reason_s\", \"\"))\n| order by TimeGenerated desc\n| take 200",
+                "resources": [
+                  "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+                ],
+                "resultFormat": "table",
+                "timeColumn": "TimeGenerated"
+              },
+              "datasource": {
+                "type": "grafana-azure-monitor-datasource",
+                "uid": "azure-monitor-oob"
+              },
+              "queryType": "Azure Log Analytics",
+              "refId": "A",
+              "subscription": "$subscription"
+            }
+          ],
+          "title": "❌ Dettaglio errori 500 sulle callback (Send / Cancel)",
+          "type": "table"
         }
       ],
       "title": "Sender · Callback",
