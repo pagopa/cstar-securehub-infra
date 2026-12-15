@@ -1,0 +1,21 @@
+{
+  "name": "postgres_idpay_file_processing_staging",
+  "properties": {
+    "description": "Tabella UNLOGGED di staging su PostgreSQL (idpay-rimborsi.file_processing_staging) per elaborazione ad alti volumi a blocchi delle richieste di decadimento transazioni",
+    "linkedServiceName": {
+      "referenceName": "idpay-db-postgres-${env_short}-ls",
+      "type": "LinkedServiceReference"
+    },
+    "annotations": [
+      "File Processing",
+      "IdPay"
+    ],
+    "type": "AzurePostgreSqlTable",
+    "schema": [],
+    "typeProperties": {
+      "schema": "idpay-rimborsi",
+      "table": "file_processing_staging"
+    }
+  },
+  "type": "Microsoft.DataFactory/factories/datasets"
+}

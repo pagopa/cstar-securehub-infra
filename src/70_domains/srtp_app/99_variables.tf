@@ -53,6 +53,17 @@ variable "srtp_alerts_enabled" {
   description = "Enable SRTP alerts"
 }
 
+variable "srtp_jsm_alerts_enabled" {
+  type        = bool
+  default     = false
+  description = "Enable JSM notifications for SRTP alerts"
+
+  validation {
+    condition     = !var.srtp_jsm_alerts_enabled || var.srtp_alerts_enabled
+    error_message = "Enable SRTP alerts before enabling JSM notifications."
+  }
+}
+
 variable "srtp_incident_alerts_enabled" {
   type        = bool
   default     = false

@@ -266,6 +266,17 @@ locals {
       ]
     },
     {
+      name                = "merchant_blacklist"
+      shard_key           = null
+      default_ttl_seconds = null
+      indexes = [
+        { keys = ["_id"], unique = true },
+        { keys = ["initiativeId", "fiscalCode", "vatNumber"], unique = true },
+        { keys = ["initiativeId", "enabled", "fiscalCode"], unique = false },
+        { keys = ["initiativeId", "enabled", "vatNumber"], unique = false }
+      ]
+    },
+    {
       name                = "merchant_file"
       shard_key           = null
       default_ttl_seconds = null

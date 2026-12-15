@@ -1,0 +1,825 @@
+{
+  "name": "idpay_reward_trx_conditional_update",
+  "properties": {
+    "description": "EBE-407 / BND-2766: elaborazione ad alti volumi a blocchi delle richieste manuali di decadimento transazioni (REVOKED). Carica in bulk il CSV da Blob Storage (refund-storage / container refund) in una tabella UNLOGGED di staging su PostgreSQL, elabora a blocchi di N righe (default 500) con verifica coerenza, filtro idempotente per righe già REVOKED (ignorate), lock ordinato dei lotti e UPDATE condizionato su reward_transactions e transaction; genera l'eventuale CSV errori e log tecnico solo se presenti righe KO, aggiorna file_processing_requests (COMPLETE / PARTIAL; anche in caso di errore fatale marca le righe non elaborate come KO 'Errore tecnico: si prega di riprovare', genera il CSV errori operatore + log tecnico fatale e chiude la richiesta in PARTIAL) e pulisce lo staging.",
+    "concurrency": 5,
+    "parameters": {
+      "initiativeId": {
+        "type": "String"
+      },
+      "merchantId": {
+        "type": "String"
+      },
+      "requestId": {
+        "type": "String"
+      },
+      "requestFileName": {
+        "type": "String"
+      },
+      "reportFileName": {
+        "type": "String",
+        "defaultValue": ""
+      },
+      "containerName": {
+        "type": "String",
+        "defaultValue": "refund"
+      },
+      "batchSize": {
+        "type": "Int",
+        "defaultValue": 500
+      }
+    },
+    "variables": {
+      "effectiveReportFileName": {
+        "type": "String",
+        "defaultValue": ""
+      }
+    },
+    "activities": [
+      {
+        "name": "SetReportFileName",
+        "description": "Deriva il nome del file report degli esiti parziali (<nome>_errori.csv) senza vincoli sul nome del file di input",
+        "type": "SetVariable",
+        "dependsOn": [],
+        "userProperties": [],
+        "typeProperties": {
+          "variableName": "effectiveReportFileName",
+          "value": {
+            "value": "@if(empty(pipeline().parameters.reportFileName), if(endswith(toLower(pipeline().parameters.requestFileName), '.csv'), concat(substring(pipeline().parameters.requestFileName, 0, sub(length(pipeline().parameters.requestFileName), 4)), '_errori.csv'), concat(pipeline().parameters.requestFileName, '_errori.csv')), pipeline().parameters.reportFileName)",
+            "type": "Expression"
+          }
+        }
+      },
+      {
+        "name": "PrepareStagingTable",
+        "description": "Crea (se assente) la tabella UNLOGGED di staging su PostgreSQL e pulisce eventuali residui dello stesso run_id",
+        "type": "Script",
+        "dependsOn": [
+          {
+            "activity": "SetReportFileName",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 15,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "linkedServiceName": {
+          "referenceName": "idpay-db-postgres-${env_short}-ls",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "CREATE UNLOGGED TABLE IF NOT EXISTS \"idpay-rimborsi\".\"file_processing_staging\" (row_num BIGSERIAL PRIMARY KEY, run_id TEXT NOT NULL, batch_no INT, transaction_id TEXT, trx_code TEXT, merchant_id TEXT, outcome TEXT, reason TEXT, technical_detail TEXT, created_at TIMESTAMP NOT NULL DEFAULT NOW());",
+                "type": "Expression"
+              }
+            },
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "ALTER TABLE \"idpay-rimborsi\".\"file_processing_staging\" ADD COLUMN IF NOT EXISTS technical_detail TEXT;",
+                "type": "Expression"
+              }
+            },
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "ALTER TABLE \"idpay-rimborsi\".\"file_processing_staging\" ADD COLUMN IF NOT EXISTS created_at TIMESTAMP NOT NULL DEFAULT NOW();",
+                "type": "Expression"
+              }
+            },
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "CREATE INDEX IF NOT EXISTS idx_file_processing_staging_run_batch ON \"idpay-rimborsi\".\"file_processing_staging\" (run_id, batch_no);",
+                "type": "Expression"
+              }
+            },
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "CREATE INDEX IF NOT EXISTS idx_file_processing_staging_run_outcome ON \"idpay-rimborsi\".\"file_processing_staging\" (run_id, outcome);",
+                "type": "Expression"
+              }
+            },
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "DELETE FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}';",
+                "type": "Expression"
+              }
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:05:00"
+        }
+      },
+      {
+        "name": "LoadCsvToStaging",
+        "description": "Caricamento bulk ad alte prestazioni del CSV da Blob Storage (qualunque nome file) nella tabella di staging PostgreSQL",
+        "type": "Copy",
+        "dependsOn": [
+          {
+            "activity": "PrepareStagingTable",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:30:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "source": {
+            "type": "DelimitedTextSource",
+            "additionalColumns": [
+              {
+                "name": "run_id",
+                "value": {
+                  "value": "@pipeline().RunId",
+                  "type": "Expression"
+                }
+              }
+            ],
+            "storeSettings": {
+              "type": "AzureBlobStorageReadSettings",
+              "recursive": false,
+              "enablePartitionDiscovery": false
+            },
+            "formatSettings": {
+              "type": "DelimitedTextReadSettings"
+            }
+          },
+          "sink": {
+            "type": "AzurePostgreSqlSink",
+            "writeBatchSize": 1000
+          },
+          "enableStaging": false,
+          "translator": {
+            "type": "TabularTranslator",
+            "mappings": [
+              {
+                "source": {
+                  "name": "run_id",
+                  "type": "String"
+                },
+                "sink": {
+                  "name": "run_id",
+                  "type": "String"
+                }
+              },
+              {
+                "source": {
+                  "name": "IdTransazione",
+                  "type": "String"
+                },
+                "sink": {
+                  "name": "transaction_id",
+                  "type": "String"
+                }
+              },
+              {
+                "source": {
+                  "name": "CodiceVoucher",
+                  "type": "String"
+                },
+                "sink": {
+                  "name": "trx_code",
+                  "type": "String"
+                }
+              },
+              {
+                "source": {
+                  "name": "IdEsercente",
+                  "type": "String"
+                },
+                "sink": {
+                  "name": "merchant_id",
+                  "type": "String"
+                }
+              }
+            ]
+          }
+        },
+        "inputs": [
+          {
+            "referenceName": "blob_file_processing_request_csv",
+            "type": "DatasetReference",
+            "parameters": {
+              "containerName": {
+                "value": "@pipeline().parameters.containerName",
+                "type": "Expression"
+              },
+              "initiativeId": {
+                "value": "@pipeline().parameters.initiativeId",
+                "type": "Expression"
+              },
+              "merchantId": {
+                "value": "@pipeline().parameters.merchantId",
+                "type": "Expression"
+              },
+              "requestId": {
+                "value": "@pipeline().parameters.requestId",
+                "type": "Expression"
+              },
+              "requestFileName": {
+                "value": "@pipeline().parameters.requestFileName",
+                "type": "Expression"
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "postgres_idpay_file_processing_staging",
+            "type": "DatasetReference"
+          }
+        ]
+      },
+      {
+        "name": "ProcessAllBatches_Postgres",
+        "description": "Assegna i blocchi da batchSize (default 500) ed elabora tutti i blocchi in sequenza direttamente in PostgreSQL con commit per singolo blocco, gestione isolata degli errori di blocco e ritorno dei contatori finali",
+        "type": "Script",
+        "dependsOn": [
+          {
+            "activity": "LoadCsvToStaging",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:15:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 15,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "linkedServiceName": {
+          "referenceName": "idpay-db-postgres-${env_short}-ls",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "DO $$ DECLARE v_run_id TEXT := '@{replace(pipeline().RunId, '''', '''''')}'; v_initiative_id TEXT := '@{replace(trim(pipeline().parameters.initiativeId), '''', '''''')}'; v_batch_size INT := @{pipeline().parameters.batchSize}; v_batch_no INT; v_err_state TEXT; v_err_msg TEXT; BEGIN WITH numbered AS (SELECT row_num, ((row_number() OVER (ORDER BY row_num) - 1) / v_batch_size) + 1 AS bno FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = v_run_id AND outcome IS NULL) UPDATE \"idpay-rimborsi\".\"file_processing_staging\" s SET batch_no = n.bno, transaction_id = btrim(s.transaction_id), trx_code = btrim(s.trx_code), merchant_id = btrim(s.merchant_id) FROM numbered n WHERE s.row_num = n.row_num; COMMIT; FOR v_batch_no IN SELECT DISTINCT batch_no FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = v_run_id AND outcome IS NULL AND batch_no IS NOT NULL ORDER BY batch_no LOOP BEGIN SET LOCAL lock_timeout = '5s'; WITH batch_rows AS (SELECT s.row_num, s.transaction_id AS trx_id, s.trx_code AS voucher_code, s.merchant_id AS csv_merchant_id, v_initiative_id AS initiative_id FROM \"idpay-rimborsi\".\"file_processing_staging\" s WHERE s.run_id = v_run_id AND s.batch_no = v_batch_no AND s.outcome IS NULL), db_rows AS (SELECT b.row_num, b.trx_id, b.voucher_code, b.csv_merchant_id, b.initiative_id, t.transaction_id AS db_trx_id, t.merchant_id AS db_merchant_id, t.trx_code AS db_voucher_code, t.status AS db_status, t.reward_batch_trx_status AS db_batch_trx_status, t.reward_batch_id AS db_batch_id FROM batch_rows b LEFT JOIN \"idpay-rimborsi\".\"reward_transactions\" t ON t.transaction_id = b.trx_id AND t.initiative_id = b.initiative_id), eval AS (SELECT d.*, CASE WHEN d.db_trx_id IS NULL THEN 'KO' WHEN d.db_merchant_id IS DISTINCT FROM d.csv_merchant_id OR d.db_voucher_code IS DISTINCT FROM d.voucher_code THEN 'KO' WHEN d.db_status = 'REVOKED' AND d.db_batch_trx_status = 'REVOKED' THEN 'GIA_APPLICATO' WHEN d.db_status = 'EXPIRED' THEN 'KO' WHEN d.db_batch_trx_status IN ('SUSPENDED', 'REJECTED') THEN 'ELIGIBLE' ELSE 'KO' END AS eval_status, CASE WHEN d.db_trx_id IS NULL THEN 'IdTransazione non trovato per l''iniziativa' WHEN d.db_merchant_id IS DISTINCT FROM d.csv_merchant_id AND d.db_voucher_code IS DISTINCT FROM d.voucher_code THEN 'IdEsercente e CodiceVoucher non corrispondono alla transazione' WHEN d.db_merchant_id IS DISTINCT FROM d.csv_merchant_id THEN 'IdEsercente non corrisponde alla transazione' WHEN d.db_voucher_code IS DISTINCT FROM d.voucher_code THEN 'CodiceVoucher non corrisponde alla transazione' WHEN d.db_status = 'REVOKED' AND d.db_batch_trx_status = 'REVOKED' THEN NULL WHEN d.db_status = 'EXPIRED' THEN 'La transazione non può decadere nello stato attuale' WHEN d.db_batch_trx_status IN ('SUSPENDED', 'REJECTED') THEN NULL ELSE 'La transazione non può decadere nello stato attuale' END AS ko_reason, 'db_trx_id=' || COALESCE(d.db_trx_id, 'NULL') || '; db_merchant_id=' || COALESCE(d.db_merchant_id, 'NULL') || '; db_trx_code=' || COALESCE(d.db_voucher_code, 'NULL') || '; db_status=' || COALESCE(d.db_status, 'NULL') || '; db_batch_trx_status=' || COALESCE(d.db_batch_trx_status, 'NULL') || '; db_batch_id=' || COALESCE(d.db_batch_id, 'NULL') AS db_snapshot FROM db_rows d), lock_batches AS (SELECT b.id FROM \"idpay-rimborsi\".\"reward_batches\" b WHERE b.id IN (SELECT DISTINCT e.db_batch_id FROM eval e WHERE e.eval_status = 'ELIGIBLE' AND e.db_batch_id IS NOT NULL) ORDER BY b.id FOR UPDATE), eligible_distinct AS (SELECT DISTINCT ON (e.trx_id) e.trx_id, e.initiative_id, e.csv_merchant_id, e.voucher_code, e.db_status, e.db_batch_trx_status, e.db_batch_id FROM eval e WHERE e.eval_status = 'ELIGIBLE' ORDER BY e.trx_id, e.row_num), upd_rt AS (UPDATE \"idpay-rimborsi\".\"reward_transactions\" t SET status = 'REVOKED', reward_batch_trx_status = 'REVOKED', update_date = NOW() FROM eligible_distinct e WHERE (e.db_batch_id IS NULL OR EXISTS (SELECT 1 FROM lock_batches lb WHERE lb.id = e.db_batch_id)) AND t.transaction_id = e.trx_id AND t.initiative_id = e.initiative_id AND t.merchant_id IS NOT DISTINCT FROM e.csv_merchant_id AND t.trx_code IS NOT DISTINCT FROM e.voucher_code AND t.status IS NOT DISTINCT FROM e.db_status AND t.reward_batch_trx_status IS NOT DISTINCT FROM e.db_batch_trx_status AND t.reward_batch_trx_status IN ('SUSPENDED', 'REJECTED') AND t.status IS DISTINCT FROM 'REVOKED' AND t.status IS DISTINCT FROM 'EXPIRED' RETURNING t.transaction_id), upd_pay AS (UPDATE \"idpay-pagamenti\".\"transaction\" pt SET status = 'REVOKED' FROM upd_rt u WHERE pt.id = u.transaction_id AND pt.\"initiativeId\" = v_initiative_id AND pt.status IS DISTINCT FROM 'REVOKED' RETURNING pt.id) UPDATE \"idpay-rimborsi\".\"file_processing_staging\" s SET outcome = CASE WHEN e.eval_status = 'GIA_APPLICATO' THEN 'GIA_APPLICATO' WHEN e.eval_status = 'KO' THEN 'KO' WHEN EXISTS (SELECT 1 FROM upd_rt u WHERE u.transaction_id = e.trx_id) THEN 'OK' ELSE 'KO' END, reason = CASE WHEN e.eval_status = 'GIA_APPLICATO' THEN NULL WHEN e.eval_status = 'KO' THEN e.ko_reason WHEN EXISTS (SELECT 1 FROM upd_rt u WHERE u.transaction_id = e.trx_id) THEN NULL ELSE 'La transazione non può decadere nello stato attuale' END, technical_detail = CASE WHEN e.eval_status = 'GIA_APPLICATO' THEN NULL WHEN e.eval_status = 'KO' THEN e.db_snapshot WHEN EXISTS (SELECT 1 FROM upd_rt u WHERE u.transaction_id = e.trx_id) THEN NULL ELSE 'conflitto_concorrente | ' || e.db_snapshot END FROM eval e LEFT JOIN (SELECT count(*) AS cnt FROM upd_pay) p ON TRUE WHERE s.row_num = e.row_num; EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS v_err_state = RETURNED_SQLSTATE, v_err_msg = MESSAGE_TEXT; UPDATE \"idpay-rimborsi\".\"file_processing_staging\" SET outcome = 'KO', reason = 'Errore tecnico: si prega di riprovare', technical_detail = left('[' || COALESCE(v_err_state, 'UNKNOWN') || '] ' || replace(replace(COALESCE(v_err_msg, 'errore tecnico senza dettaglio'), E'\\r', ' '), E'\\n', ' '), 1000) WHERE run_id = v_run_id AND batch_no = v_batch_no AND outcome IS NULL; END; COMMIT; END LOOP; END $$;",
+                "type": "Expression"
+              }
+            },
+            {
+              "type": "Query",
+              "text": {
+                "value": "SELECT COALESCE(SUM(CASE WHEN outcome IN ('OK', 'GIA_APPLICATO') THEN 1 ELSE 0 END), 0) AS processed_count, COALESCE(SUM(CASE WHEN outcome = 'KO' THEN 1 ELSE 0 END), 0) AS ko_count FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}';",
+                "type": "Expression"
+              }
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:15:00"
+        }
+      },
+      {
+        "name": "HasErrors",
+        "description": "Se presenti righe KO genera il CSV report su Blob (il file originale resta invariato e scaricabile) e aggiorna file_processing_requests a PARTIAL; se 0 KO non genera il CSV errori e imposta COMPLETE",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "ProcessAllBatches_Postgres",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "userProperties": [],
+        "typeProperties": {
+          "expression": {
+            "value": "@greater(int(activity('ProcessAllBatches_Postgres').output.resultSets[0].rows[0].ko_count), 0)",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "WriteErrorReportCsv",
+              "description": "Esporta in streaming da PostgreSQL a Blob Storage il CSV delle sole righe KO (IdTransazione,IdEsercente,CodiceVoucher,Esito,Motivazione)",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:30:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "source": {
+                  "type": "PostgreSqlSource",
+                  "query": {
+                    "value": "SELECT transaction_id AS \"IdTransazione\", merchant_id AS \"IdEsercente\", trx_code AS \"CodiceVoucher\", outcome AS \"Esito\", reason AS \"Motivazione\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' ORDER BY row_num;",
+                    "type": "Expression"
+                  }
+                },
+                "sink": {
+                  "type": "DelimitedTextSink",
+                  "storeSettings": {
+                    "type": "AzureBlobStorageWriteSettings"
+                  },
+                  "formatSettings": {
+                    "type": "DelimitedTextWriteSettings",
+                    "quoteAllText": true,
+                    "fileExtension": ".csv"
+                  }
+                },
+                "enableStaging": false
+              },
+              "inputs": [
+                {
+                  "referenceName": "postgres_idpay_file_processing_staging",
+                  "type": "DatasetReference"
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "blob_file_processing_report_csv",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "containerName": {
+                      "value": "@pipeline().parameters.containerName",
+                      "type": "Expression"
+                    },
+                    "initiativeId": {
+                      "value": "@pipeline().parameters.initiativeId",
+                      "type": "Expression"
+                    },
+                    "merchantId": {
+                      "value": "@pipeline().parameters.merchantId",
+                      "type": "Expression"
+                    },
+                    "requestId": {
+                      "value": "@pipeline().parameters.requestId",
+                      "type": "Expression"
+                    },
+                    "reportFileName": {
+                      "value": "@variables('effectiveReportFileName')",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "WriteTechnicalErrorLogCsv",
+              "description": "Esporta su Blob Storage il file di log tecnico per gli sviluppatori (solo righe KO con dettaglio DB o messaggio di errore reale) per analisi ticket",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:15:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 15,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "source": {
+                  "type": "PostgreSqlSource",
+                  "query": {
+                    "value": "SELECT run_id AS \"RunId\", '@{replace(pipeline().parameters.requestId, '''', '''''')}' AS \"RequestId\", COALESCE(batch_no::text, '') AS \"BatchNo\", row_num::text AS \"RowNum\", transaction_id AS \"IdTransazione\", merchant_id AS \"IdEsercente\", trx_code AS \"CodiceVoucher\", outcome AS \"Esito\", reason AS \"Motivazione\", COALESCE(technical_detail, '') AS \"DettaglioTecnico\", to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"Timestamp\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' ORDER BY row_num;",
+                    "type": "Expression"
+                  }
+                },
+                "sink": {
+                  "type": "DelimitedTextSink",
+                  "storeSettings": {
+                    "type": "AzureBlobStorageWriteSettings"
+                  },
+                  "formatSettings": {
+                    "type": "DelimitedTextWriteSettings",
+                    "quoteAllText": true,
+                    "fileExtension": ".csv"
+                  }
+                },
+                "enableStaging": false
+              },
+              "inputs": [
+                {
+                  "referenceName": "postgres_idpay_file_processing_staging",
+                  "type": "DatasetReference"
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "blob_file_processing_error_log_csv",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "containerName": {
+                      "value": "@pipeline().parameters.containerName",
+                      "type": "Expression"
+                    },
+                    "initiativeId": {
+                      "value": "@pipeline().parameters.initiativeId",
+                      "type": "Expression"
+                    },
+                    "merchantId": {
+                      "value": "@pipeline().parameters.merchantId",
+                      "type": "Expression"
+                    },
+                    "requestId": {
+                      "value": "@pipeline().parameters.requestId",
+                      "type": "Expression"
+                    },
+                    "logFileName": {
+                      "value": "@concat(if(endswith(toLower(pipeline().parameters.requestFileName), '.csv'), substring(pipeline().parameters.requestFileName, 0, sub(length(pipeline().parameters.requestFileName), 4)), pipeline().parameters.requestFileName), '_', pipeline().RunId, '_errors.csv')",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "UpdateRequest_Partial",
+              "description": "Aggiorna file_processing_requests con status = PARTIAL, processed_items_count, elaboration_date e report_file_name",
+              "type": "Script",
+              "dependsOn": [
+                {
+                  "activity": "WriteErrorReportCsv",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                },
+                {
+                  "activity": "WriteTechnicalErrorLogCsv",
+                  "dependencyConditions": [
+                    "Succeeded",
+                    "Failed"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.00:05:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 15,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "linkedServiceName": {
+                "referenceName": "idpay-db-postgres-${env_short}-ls",
+                "type": "LinkedServiceReference"
+              },
+              "typeProperties": {
+                "scripts": [
+                  {
+                    "type": "NonQuery",
+                    "text": {
+                      "value": "UPDATE \"idpay-rimborsi\".\"file_processing_requests\" SET status = 'PARTIAL', processed_items_count = @{int(activity('ProcessAllBatches_Postgres').output.resultSets[0].rows[0].processed_count)}, elaboration_date = NOW(), report_file_name = '@{replace(variables('effectiveReportFileName'), '''', '''''')}' WHERE id = '@{replace(pipeline().parameters.requestId, '''', '''''')}' AND initiative_id = '@{replace(pipeline().parameters.initiativeId, '''', '''''')}';",
+                      "type": "Expression"
+                    }
+                  }
+                ],
+                "scriptBlockExecutionTimeout": "00:05:00"
+              }
+            }
+          ],
+          "ifFalseActivities": [
+            {
+              "name": "UpdateRequest_Complete",
+              "description": "Aggiorna file_processing_requests con status = COMPLETE, processed_items_count, elaboration_date e report_file_name = NULL",
+              "type": "Script",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:05:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 15,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "linkedServiceName": {
+                "referenceName": "idpay-db-postgres-${env_short}-ls",
+                "type": "LinkedServiceReference"
+              },
+              "typeProperties": {
+                "scripts": [
+                  {
+                    "type": "NonQuery",
+                    "text": {
+                      "value": "UPDATE \"idpay-rimborsi\".\"file_processing_requests\" SET status = 'COMPLETE', processed_items_count = @{int(activity('ProcessAllBatches_Postgres').output.resultSets[0].rows[0].processed_count)}, elaboration_date = NOW(), report_file_name = NULL WHERE id = '@{replace(pipeline().parameters.requestId, '''', '''''')}' AND initiative_id = '@{replace(pipeline().parameters.initiativeId, '''', '''''')}';",
+                      "type": "Expression"
+                    }
+                  }
+                ],
+                "scriptBlockExecutionTimeout": "00:05:00"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "MarkFatalUnprocessedRows",
+        "description": "In caso di errore fatale / infrastrutturale della pipeline, marca come KO ('Errore tecnico: si prega di riprovare') tutte le righe ancora non elaborate in staging registrando il dettaglio tecnico dell'errore",
+        "type": "Script",
+        "dependsOn": [
+          {
+            "activity": "HasErrors",
+            "dependencyConditions": [
+              "Failed",
+              "Skipped"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 15,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "linkedServiceName": {
+          "referenceName": "idpay-db-postgres-${env_short}-ls",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "UPDATE \"idpay-rimborsi\".\"file_processing_staging\" SET outcome = 'KO', reason = 'Errore tecnico: si prega di riprovare', technical_detail = left('errore fatale pipeline: ' || '@{replace(replace(replace(string(coalesce(activity('PrepareStagingTable').error.message, activity('LoadCsvToStaging').error.message, activity('ProcessAllBatches_Postgres').error.message, activity('HasErrors').error.message, 'errore fatale pipeline senza dettaglio')), '''', ''''''), '\r', ' '), '\n', ' ')}', 1000) WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome IS NULL;",
+                "type": "Expression"
+              }
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:05:00"
+        }
+      },
+      {
+        "name": "WriteFatalErrorReportCsv",
+        "description": "In caso di errore fatale, esporta su Blob Storage (report/) il CSV errori operatore con tutte le righe in KO (incluse quelle andate in 'Errore tecnico: si prega di riprovare'; se lo staging è vuoto scrive una riga sintetica di errore tecnico)",
+        "type": "Copy",
+        "dependsOn": [
+          {
+            "activity": "MarkFatalUnprocessedRows",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:15:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "source": {
+            "type": "PostgreSqlSource",
+            "query": {
+              "value": "SELECT \"IdTransazione\", \"IdEsercente\", \"CodiceVoucher\", \"Esito\", \"Motivazione\" FROM (SELECT row_num AS sort_ord, transaction_id AS \"IdTransazione\", merchant_id AS \"IdEsercente\", trx_code AS \"CodiceVoucher\", outcome AS \"Esito\", reason AS \"Motivazione\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' UNION ALL SELECT 9223372036854775807::bigint AS sort_ord, '' AS \"IdTransazione\", '' AS \"IdEsercente\", '' AS \"CodiceVoucher\", 'KO' AS \"Esito\", 'Errore tecnico: si prega di riprovare' AS \"Motivazione\" WHERE NOT EXISTS (SELECT 1 FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO')) q ORDER BY sort_ord;",
+              "type": "Expression"
+            }
+          },
+          "sink": {
+            "type": "DelimitedTextSink",
+            "storeSettings": {
+              "type": "AzureBlobStorageWriteSettings"
+            },
+            "formatSettings": {
+              "type": "DelimitedTextWriteSettings",
+              "quoteAllText": true,
+              "fileExtension": ".csv"
+            }
+          },
+          "enableStaging": false
+        },
+        "inputs": [
+          {
+            "referenceName": "postgres_idpay_file_processing_staging",
+            "type": "DatasetReference"
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "blob_file_processing_report_csv",
+            "type": "DatasetReference",
+            "parameters": {
+              "containerName": {
+                "value": "@pipeline().parameters.containerName",
+                "type": "Expression"
+              },
+              "initiativeId": {
+                "value": "@pipeline().parameters.initiativeId",
+                "type": "Expression"
+              },
+              "merchantId": {
+                "value": "@pipeline().parameters.merchantId",
+                "type": "Expression"
+              },
+              "requestId": {
+                "value": "@pipeline().parameters.requestId",
+                "type": "Expression"
+              },
+              "reportFileName": {
+                "value": "@variables('effectiveReportFileName')",
+                "type": "Expression"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "WriteFatalErrorLog",
+        "description": "In caso di errore fatale / infrastrutturale della pipeline, scrive su Blob Storage (log/) il file di log tecnico per gli sviluppatori con tutte le righe KO e il dettaglio reale dell'errore fatale",
+        "type": "Copy",
+        "dependsOn": [
+          {
+            "activity": "MarkFatalUnprocessedRows",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:15:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 15,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+            "source": {
+              "type": "PostgreSqlSource",
+              "query": {
+                "value": "SELECT \"RunId\", \"RequestId\", \"BatchNo\", \"RowNum\", \"IdTransazione\", \"IdEsercente\", \"CodiceVoucher\", \"Esito\", \"Motivazione\", \"DettaglioTecnico\", \"Timestamp\" FROM (SELECT row_num AS sort_ord, run_id AS \"RunId\", '@{replace(pipeline().parameters.requestId, '''', '''''')}' AS \"RequestId\", COALESCE(batch_no::text, '') AS \"BatchNo\", row_num::text AS \"RowNum\", transaction_id AS \"IdTransazione\", merchant_id AS \"IdEsercente\", trx_code AS \"CodiceVoucher\", outcome AS \"Esito\", reason AS \"Motivazione\", COALESCE(technical_detail, '') AS \"DettaglioTecnico\", to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"Timestamp\" FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome = 'KO' UNION ALL SELECT 9223372036854775807::bigint AS sort_ord, '@{replace(pipeline().RunId, '''', '''''')}' AS \"RunId\", '@{replace(pipeline().parameters.requestId, '''', '''''')}' AS \"RequestId\", '' AS \"BatchNo\", '' AS \"RowNum\", '' AS \"IdTransazione\", '' AS \"IdEsercente\", '' AS \"CodiceVoucher\", 'FAILED' AS \"Esito\", 'Errore tecnico: si prega di riprovare' AS \"Motivazione\", left('@{replace(replace(replace(string(coalesce(activity('PrepareStagingTable').error.message, activity('LoadCsvToStaging').error.message, activity('ProcessAllBatches_Postgres').error.message, activity('HasErrors').error.message, 'errore fatale pipeline senza dettaglio')), '''', ''''''), '\r', ' '), '\n', ' ')}', 1000) AS \"DettaglioTecnico\", to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"Timestamp\") q ORDER BY sort_ord;",
+                "type": "Expression"
+              }
+            },
+          "sink": {
+            "type": "DelimitedTextSink",
+            "storeSettings": {
+              "type": "AzureBlobStorageWriteSettings"
+            },
+            "formatSettings": {
+              "type": "DelimitedTextWriteSettings",
+              "quoteAllText": true,
+              "fileExtension": ".csv"
+            }
+          },
+          "enableStaging": false
+        },
+        "inputs": [
+          {
+            "referenceName": "postgres_idpay_file_processing_staging",
+            "type": "DatasetReference"
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "blob_file_processing_error_log_csv",
+            "type": "DatasetReference",
+            "parameters": {
+              "containerName": {
+                "value": "@pipeline().parameters.containerName",
+                "type": "Expression"
+              },
+              "initiativeId": {
+                "value": "@pipeline().parameters.initiativeId",
+                "type": "Expression"
+              },
+              "merchantId": {
+                "value": "@pipeline().parameters.merchantId",
+                "type": "Expression"
+              },
+              "requestId": {
+                "value": "@pipeline().parameters.requestId",
+                "type": "Expression"
+              },
+              "logFileName": {
+                "value": "@concat(if(endswith(toLower(pipeline().parameters.requestFileName), '.csv'), substring(pipeline().parameters.requestFileName, 0, sub(length(pipeline().parameters.requestFileName), 4)), pipeline().parameters.requestFileName), '_', pipeline().RunId, '_fatal_error.csv')",
+                "type": "Expression"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "UpdateRequest_FatalPartial",
+        "description": "In caso di errore fatale, aggiorna file_processing_requests con status = PARTIAL, processed_items_count (righe OK + GIA_APPLICATO eventualmente già committate), elaboration_date e report_file_name (se il CSV errori è stato scritto)",
+        "type": "Script",
+        "dependsOn": [
+          {
+            "activity": "WriteFatalErrorReportCsv",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed"
+            ]
+          },
+          {
+            "activity": "WriteFatalErrorLog",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 15,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "linkedServiceName": {
+          "referenceName": "idpay-db-postgres-${env_short}-ls",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "UPDATE \"idpay-rimborsi\".\"file_processing_requests\" SET status = 'PARTIAL', processed_items_count = COALESCE((SELECT COUNT(*) FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' AND outcome IN ('OK', 'GIA_APPLICATO')), 0), elaboration_date = NOW(), report_file_name = NULLIF('@{if(empty(activity('WriteFatalErrorReportCsv').error), replace(variables('effectiveReportFileName'), '''', ''''''), '')}', '') WHERE id = '@{replace(pipeline().parameters.requestId, '''', '''''')}' AND initiative_id = '@{replace(pipeline().parameters.initiativeId, '''', '''''')}';",
+                "type": "Expression"
+              }
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:05:00"
+        }
+      },
+      {
+        "name": "CleanupStaging",
+        "description": "Rimuove le righe di staging del run corrente ed eventuali residui orfani più vecchi di 7 giorni da file_processing_staging",
+        "type": "Script",
+        "dependsOn": [
+          {
+            "activity": "HasErrors",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed",
+              "Skipped"
+            ]
+          },
+          {
+            "activity": "UpdateRequest_FatalPartial",
+            "dependencyConditions": [
+              "Succeeded",
+              "Failed",
+              "Skipped"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 15,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "linkedServiceName": {
+          "referenceName": "idpay-db-postgres-${env_short}-ls",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "NonQuery",
+              "text": {
+                "value": "DELETE FROM \"idpay-rimborsi\".\"file_processing_staging\" WHERE run_id = '@{replace(pipeline().RunId, '''', '''''')}' OR created_at < NOW() - INTERVAL '7 days';",
+                "type": "Expression"
+              }
+            }
+          ],
+          "scriptBlockExecutionTimeout": "00:05:00"
+        }
+      }
+    ],
+    "annotations": [
+      "EBE-407",
+      "BND-2766",
+      "File Processing",
+      "IdPay"
+    ]
+  },
+  "type": "Microsoft.DataFactory/factories/pipelines"
+}

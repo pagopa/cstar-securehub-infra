@@ -17,6 +17,12 @@ data "azurerm_key_vault_secret" "slack_webhook_email" {
   key_vault_id = data.azurerm_key_vault.domain_kv.id
 }
 
+data "azurerm_key_vault_secret" "jsm_azure_api_key" {
+  count        = var.srtp_alerts_enabled && var.srtp_jsm_alerts_enabled ? 1 : 0
+  name         = "jsm-azure-api-key"
+  key_vault_id = data.azurerm_key_vault.domain_kv.id
+}
+
 data "azurerm_log_analytics_workspace" "log_analytics_workspace" {
   name                = "${local.project}-law"
   resource_group_name = local.monitoring_rg

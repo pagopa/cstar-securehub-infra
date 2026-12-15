@@ -29,8 +29,14 @@ def setting(name):
 
 def configure():
     url = setting("LISTMONK_URL")
+    root_url = setting("LISTMONK_ROOT_URL")
+    smtp_enabled = setting("SMTP_ENABLED")
     if not url.startswith("https://"):
         raise RuntimeError("Listmonk URL must use HTTPS")
+    if not root_url.startswith("https://"):
+        raise RuntimeError("Listmonk root URL must use HTTPS")
+    if smtp_enabled not in ("true", "false"):
+        raise RuntimeError("SMTP_ENABLED must be true or false")
 
     cookies = CookieJar()
     opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(cookies), NoRedirects())
@@ -55,24 +61,26 @@ def configure():
                     raise RuntimeError(f"{method} {path}: {exc}") from None
             time.sleep(2)
 
-    sender = setting("SMTP_FROM_ADDRESS")
-    from_email = formataddr((setting("SMTP_FROM_NAME"), sender))
-    smtp = [{
-        "enabled": True,
-        "host": setting("SMTP_HOST"),
-        "port": int(setting("SMTP_PORT")),
-        "auth_protocol": "login",
-        "username": setting("SMTP_USERNAME"),
-        "password": setting("SMTP_PASSWORD"),
-        "tls_type": setting("SMTP_TLS_TYPE"),
-        "tls_skip_verify": False,
-        "from_addresses": [sender],
-        "max_conns": 10,
-        "idle_timeout": "15s",
-        "wait_timeout": "5s",
-        "max_msg_retries": 2,
-        "msg_retry_delay": "10ms",
-    }]
+    if smtp_enabled == "true":
+        sender = setting("SMTP_FROM_ADDRESS")
+        from_email = formataddr((setting("SMTP_FROM_NAME"), sender))
+        smtp = [{
+            "enabled": True,
+            "host": setting("SMTP_HOST"),
+            "port": int(setting("SMTP_PORT")),
+            "auth_protocol": "login",
+            "username": setting("SMTP_USERNAME"),
+            "password": setting("SMTP_PASSWORD"),
+            "tls_type": setting("SMTP_TLS_TYPE"),
+            "tls_skip_verify": False,
+            "from_addresses": [sender],
+            "max_conns": 10,
+            "idle_timeout": "15s",
+            "wait_timeout": "5s",
+            "max_msg_retries": 2,
+            "msg_retry_delay": "10ms",
+        }]
+
     request(
         "POST",
         "/admin/login",
@@ -96,17 +104,20 @@ def configure():
 
     try:
         current = json.loads(request("GET", "/api/settings"))["data"]
-        if current.get("app.from_email") != from_email:
-            put("app.from_email", from_email)
-        # GET masks the SMTP password, so reapply to pick up rotations.
-        put("smtp", smtp)
+        if current.get("app.root_url") != root_url:
+            put("app.root_url", root_url)
+        if smtp_enabled == "true":
+            if current.get("app.from_email") != from_email:
+                put("app.from_email", from_email)
+            # GET masks the SMTP password, so reapply to pick up rotations.
+            put("smtp", smtp)
     finally:
         request("POST", "/api/logout", b"")
-    print("Listmonk SMTP settings saved.", flush=True)
+    print("Listmonk settings saved.", flush=True)
 
 
 if __name__ == "__main__":
     try:
         configure()
     except (RuntimeError, ValueError, KeyError) as exc:
-        sys.exit(f"SMTP configuration failed: {exc}")
+        sys.exit(f"Listmonk configuration failed: {exc}")

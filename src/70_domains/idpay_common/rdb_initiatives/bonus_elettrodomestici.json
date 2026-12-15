@@ -1,0 +1,278 @@
+{
+  "initiativeName": "BONUS_ELETTRODOMESTICI",
+  "categories": {
+    "WASHINGMACHINES": {
+      "csvTemplate": "EPREL_STANDARD",
+      "externalChecks": [
+        {
+          "key": "EPREL",
+          "parameters": {
+            "minEnergyClass": "A"
+          }
+        }
+      ],
+      "productMapper": "EPREL",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "WASHERDRIERS": {
+      "csvTemplate": "EPREL_STANDARD",
+      "externalChecks": [
+        {
+          "key": "EPREL",
+          "parameters": {
+            "minEnergyClass": "A"
+          }
+        }
+      ],
+      "productMapper": "EPREL",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "OVENS": {
+      "csvTemplate": "EPREL_STANDARD",
+      "externalChecks": [
+        {
+          "key": "EPREL",
+          "parameters": {
+            "minEnergyClass": "A"
+          }
+        }
+      ],
+      "productMapper": "EPREL",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "RANGEHOODS": {
+      "csvTemplate": "EPREL_STANDARD",
+      "externalChecks": [
+        {
+          "key": "EPREL",
+          "parameters": {
+            "minEnergyClass": "B"
+          }
+        }
+      ],
+      "productMapper": "EPREL",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "DISHWASHERS": {
+      "csvTemplate": "EPREL_STANDARD",
+      "externalChecks": [
+        {
+          "key": "EPREL",
+          "parameters": {
+            "minEnergyClass": "C"
+          }
+        }
+      ],
+      "productMapper": "EPREL",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "TUMBLEDRYERS": {
+      "csvTemplate": "EPREL_STANDARD",
+      "externalChecks": [
+        {
+          "key": "EPREL",
+          "parameters": {
+            "minEnergyClass": "C"
+          }
+        }
+      ],
+      "productMapper": "EPREL",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "REFRIGERATINGAPPL": {
+      "csvTemplate": "EPREL_STANDARD",
+      "externalChecks": [
+        {
+          "key": "EPREL",
+          "parameters": {
+            "minEnergyClass": "D"
+          }
+        }
+      ],
+      "productMapper": "EPREL",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "COOKINGHOBS": {
+      "csvTemplate": "COOKINGHOBS",
+      "externalChecks": [],
+      "productMapper": "COOKINGHOBS",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    }
+  },
+  "csvTemplates": {
+    "EPREL_STANDARD": {
+      "headers": [
+        "Codice EPREL",
+        "Codice GTIN/EAN",
+        "Codice Prodotto",
+        "Categoria",
+        "Paese di Produzione"
+      ],
+      "rules": [
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_CODE_EPREL",
+          "field": "Codice EPREL",
+          "value": "^\\d+$"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_GTIN_EAN",
+          "field": "Codice GTIN/EAN",
+          "value": "^[a-zA-Z0-9]{1,14}$"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_CODE_PRODUCT",
+          "field": "Codice Prodotto",
+          "value": "^(?!.*[&\"'<>%$:,;=])[\\x20-\\x7E]{0,100}$"
+        },
+        {
+          "key": "EQUALS_CATEGORY",
+          "field": "Categoria",
+          "errorKey": "ERROR_CATEGORY_PRODUCTS"
+        },
+        {
+          "key": "PRODUCT_COUNTRY",
+          "errorKey": "ERROR_COUNTRY_OF_PRODUCTION",
+          "field": "Paese di Produzione"
+        }
+      ]
+    },
+    "COOKINGHOBS": {
+      "headers": [
+        "Codice GTIN/EAN",
+        "Codice Prodotto",
+        "Categoria",
+        "Paese di Produzione",
+        "Marca",
+        "Modello"
+      ],
+      "rules": [
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_GTIN_EAN",
+          "field": "Codice GTIN/EAN",
+          "value": "^[a-zA-Z0-9]{1,14}$"
+        },
+        {
+          "key": "EQUALS_CATEGORY",
+          "field": "Categoria",
+          "errorKey": "ERROR_CATEGORY_PRODUCTS"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_CODE_PRODUCT",
+          "field": "Codice Prodotto",
+          "value": "^(?!.*[&\"'<>%$:,;=])[\\x20-\\x7E]{0,100}$"
+        },
+        {
+          "key": "PRODUCT_COUNTRY",
+          "errorKey": "ERROR_COUNTRY_OF_PRODUCTION",
+          "field": "Paese di Produzione"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_BRAND",
+          "field": "Marca",
+          "value": "^[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_MODEL",
+          "field": "Modello",
+          "value": "^[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
+        }
+      ]
+    }
+  },
+  "externalCheckTemplates": {
+    "EPREL": {
+      "type": "EPREL",
+      "inputField": "Codice EPREL",
+      "fieldsToRetrieve": [
+        "status",
+        "externalData != null ? externalData : Map.of()",
+        "productGroup",
+        "orgVerificationStatus",
+        "trademarkVerificationStatus",
+        "blocked"
+      ],
+      "rules": [
+        {
+          "key": "EQUALS_EXTERNAL",
+          "field": "status",
+          "value": "PUBLISHED",
+          "errorKey": "ERROR_STATUS"
+        },
+        {
+          "key": "TRUE_FALSE_EXTERNAL",
+          "field": "blocked",
+          "value": "FALSE",
+          "errorKey": "ERROR_BLOCKED"
+        },
+        {
+          "key": "EQUALS_EXTERNAL",
+          "field": "orgVerificationStatus",
+          "value": "VERIFIED",
+          "errorKey": "ERROR_ORG"
+        },
+        {
+          "key": "EQUALS_EXTERNAL",
+          "field": "trademarkVerificationStatus",
+          "value": "VERIFIED",
+          "errorKey": "ERROR_TRADEMARK"
+        },
+        {
+          "key": "PRODUCT_GROUP_MATCH",
+          "errorKey": "ERROR_PRODUCT_GROUP"
+        },
+        {
+          "key": "MIN_ENERGY_CLASS",
+          "errorKey": "ERROR_ENERGY_CLASS",
+          "param": "minEnergyClass",
+          "order": [
+            "APPP",
+            "APP",
+            "AP",
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F",
+            "G"
+          ]
+        }
+      ]
+    }
+  },
+  "stateTransitions": {
+    "invitalia": {
+      "WAIT_APPROVED": [
+        "UPLOADED",
+        "SUPERVISED"
+      ],
+      "REJECTED": [
+        "UPLOADED",
+        "SUPERVISED"
+      ],
+      "SUPERVISED": [
+        "UPLOADED"
+      ]
+    },
+    "invitalia_admin": {
+      "APPROVED": [
+        "WAIT_APPROVED"
+      ],
+      "UPLOADED": [
+        "WAIT_APPROVED"
+      ]
+    }
+  },
+  "allowedReloadStatuses": [
+    "UPLOADED",
+    "REJECTED"
+  ],
+  "dmDate": "03/09/2025"
+}
