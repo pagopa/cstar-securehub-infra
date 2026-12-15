@@ -1,5 +1,5 @@
 locals {
-  incident_alert_window = 30 # minutes
+  incident_alert_window         = 30 # minutes
   incident_active_users_max_age = "7d"
   incident_active_users         = "${local.active_users_table} | where TimeGenerated > ago(${local.incident_active_users_max_age}) | where PipelineRunId == toscalar(${local.active_users_table} | where TimeGenerated > ago(${local.incident_active_users_max_age}) | summarize arg_max(TimeGenerated, PipelineRunId) | project PipelineRunId)"
 
