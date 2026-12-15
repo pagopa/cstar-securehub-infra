@@ -1,28 +1,7 @@
-#
-# Incident alerts
-#
-# Severity is derived from the matrix Impact x Importance:
-#
-# | Impact \ Importance | ALTA    | MEDIA   | BASSA   |
-# |---------------------|---------|---------|---------|
-# | ALTO   (> 10%)      | CRITICO | CRITICO | GRAVE   |
-# | MEDIO  (> 5%, <=10%)| CRITICO | GRAVE   | MINORE  |
-# | BASSO  (<= 5%)      | GRAVE   | MINORE  | MINORE  |
-#
-# Impact % = impacted users / total active users * 100
-#
-# Active users come from the ADX table activation_success_rate (daily successful
-# activations per PSP, ingested by the srtp_activation_success_rate_daily pipeline):
-# - total  = sum(successful_activations) over all PSPs
-# - per PSP = sum(successful_activations) by psp
-#
-# A scheduled query rule has a fixed severity, so each incident type produces
-# one rule per severity band of its importance (2 rules per type).
-#
 locals {
   incident_alert_window = 30 # minutes
-
-  incident_adx_activations = "adx('${data.azurerm_kusto_cluster.kusto_cluster.uri}/${var.domain}').activation_success_rate"
+  incident_active_users_max_age = "7d"
+  incident_active_users         = "${local.active_users_table} | where TimeGenerated > ago(${local.incident_active_users_max_age}) | where PipelineRunId == toscalar(${local.active_users_table} | where TimeGenerated > ago(${local.incident_active_users_max_age}) | summarize arg_max(TimeGenerated, PipelineRunId) | project PipelineRunId)"
 
   # Impact thresholds (%)
   incident_impact_thresholds = {
@@ -109,7 +88,7 @@ locals {
         let failed_activations = materialize(AppRequests
           | where AppRoleName == "rtp-activator"
           | where Name startswith "POST " and Name endswith "/activations"
-          | where toint(ResultCode) >= 500 or ResultCode in ("0", "429")
+          | where ResultCode == "0" or toint(ResultCode) >= 400
           | distinct OperationId);
         let op_psp = AppTraces
           | where AppRoleName == "rtp-activator"
@@ -124,9 +103,9 @@ locals {
         let impacted_psps = failed_with_psp
           | where isnotempty(psp)
           | distinct psp;
-        let exposed_users = ${local.incident_adx_activations}
-          | where psp in (impacted_psps)
-          | summarize sum(successful_activations);
+        let exposed_users = ${local.incident_active_users}
+          | where Psp in (impacted_psps)
+          | summarize sum(ActiveUsers);
         failed_with_psp
         | summarize
             FailedRequests   = count(),
@@ -149,7 +128,7 @@ locals {
           | extend ActivationId = extract(@"activations/([^/?]+)", 1, Url)
           | extend Key = coalesce(ActivationId, OperationId);
         let failed = deletes
-          | where toint(ResultCode) >= 500 or ResultCode in ("0", "429");
+          | where ResultCode == "0" or toint(ResultCode) >= 400;
         let recovered = deletes
           | where ResultCode == "204"
           | join kind=inner (failed | summarize FirstFailure = min(TimeGenerated) by Key) on Key
@@ -176,7 +155,7 @@ locals {
           | extend Otp = extract(@"activations/takeover/([^/?]+)", 1, Url)
           | extend Key = coalesce(Otp, OperationId);
         let failed = takeovers
-          | where toint(ResultCode) >= 500 or ResultCode in ("0", "429");
+          | where ResultCode == "0" or toint(ResultCode) >= 400;
         let recovered = takeovers
           | where ResultCode == "201"
           | join kind=inner (failed | summarize FirstFailure = min(TimeGenerated) by Key) on Key
@@ -206,7 +185,7 @@ locals {
         location       = t.location
 
         query = <<-QUERY
-          let TotalActiveUsers = toscalar(${local.incident_adx_activations} | summarize sum(successful_activations));
+          let TotalActiveUsers = toscalar(${local.incident_active_users} | summarize sum(ActiveUsers));
           ${chomp(t.impacted_query)}
           | extend ImpactPct = iff(TotalActiveUsers > 0, todouble(ImpactedUsers) * 100.0 / TotalActiveUsers, 0.0)
           | where ImpactPct > ${band.min}${band.max == null ? "" : " and ImpactPct <= ${band.max}"}
