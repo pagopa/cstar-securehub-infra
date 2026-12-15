@@ -805,7 +805,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 24,
         "x": 0,
         "y": 31
       },
@@ -871,211 +871,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 31
-      },
-      "id": 2111,
-      "options": {
-        "cellHeight": "sm",
-        "showHeader": true
-      },
-      "pluginVersion": "12.4.13",
-      "targets": [
-        {
-          "azureLogAnalytics": {
-            "dashboardTime": true,
-            "mode": "raw",
-            "query": "let payloads = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Payload:\"\n| where Message contains \"operation=CREATE\"\n| extend\n    msg_id          = extract(@\"id=(\\d+)\", 1, Message),\n    status          = extract(@\"status=([A-Z_]+)\", 1, Message),\n    ec_tax_code     = extract(@\"ec_tax_code=([^,\\]]+)\", 1, Message),\n    debtor_tax_code = extract(@\"debtor_tax_code=([^,\\]]+)\", 1, Message),\n    iuv             = extract(@\"iuv=([^,\\]]+)\", 1, Message)\n| where isnotempty(msg_id);\nlet outcomes = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Message processed successfully\" or Message startswith \"Error processing message.\"\n| extend\n    msg_id = tostring(Properties.message_id),\n    esito  = iff(Message startswith \"Message processed successfully\", \"Successo\", \"Errore\"),\n    error_msg = iff(Message startswith \"Error\", trim(\" \", replace_string(Message, \"Error processing message.\", \"\")), \"\");\npayloads\n| join kind=inner outcomes on msg_id\n| where esito == \"Errore\"\n| where not (error_msg contains \"rtp/gpd/message\")\n| project\n    [\"Data\"]            = TimeGenerated1,\n    [\"Message ID\"]      = msg_id,\n    [\"Status GPD\"]      = status,\n    [\"EC Tax Code\"]     = ec_tax_code,\n    [\"Debtor Tax Code\"] = debtor_tax_code,\n    [\"IUV\"]             = iuv,\n    [\"Errore\"]          = error_msg\n| sort by [\"Data\"] desc\n| limit 50",
-            "resources": [
-              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
-            ],
-            "resultFormat": "table",
-            "timeColumn": "TimeGenerated"
-          },
-          "datasource": {
-            "type": "grafana-azure-monitor-datasource",
-            "uid": "azure-monitor-oob"
-          },
-          "queryType": "Azure Log Analytics",
-          "refId": "A",
-          "subscription": "$subscription"
-        }
-      ],
-      "title": "❌ Ultimi 50 CREATE falliti",
-      "type": "table"
-    },
-    {
-      "datasource": {
-        "type": "grafana-azure-monitor-datasource",
-        "uid": "azure-monitor-oob"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "align": "left",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "filterable": true,
-            "footer": {
-              "reducers": []
-            },
-            "inspect": false
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": 0
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 39
-      },
-      "id": 2113,
-      "options": {
-        "cellHeight": "sm",
-        "showHeader": true
-      },
-      "pluginVersion": "12.4.13",
-      "targets": [
-        {
-          "azureLogAnalytics": {
-            "dashboardTime": true,
-            "mode": "raw",
-            "query": "let payloads = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Payload:\"\n| where Message contains \"operation=UPDATE\"\n| extend\n    msg_id          = extract(@\"id=(\\d+)\", 1, Message),\n    status          = extract(@\"status=([A-Z_]+)\", 1, Message),\n    ec_tax_code     = extract(@\"ec_tax_code=([^,\\]]+)\", 1, Message),\n    debtor_tax_code = extract(@\"debtor_tax_code=([^,\\]]+)\", 1, Message),\n    iuv             = extract(@\"iuv=([^,\\]]+)\", 1, Message)\n| where isnotempty(msg_id);\nlet outcomes = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Message processed successfully\" or Message startswith \"Error processing message.\"\n| extend\n    msg_id = tostring(Properties.message_id),\n    esito  = iff(Message startswith \"Message processed successfully\", \"Successo\", \"Errore\"),\n    error_msg = iff(Message startswith \"Error\", trim(\" \", replace_string(Message, \"Error processing message.\", \"\")), \"\");\npayloads\n| join kind=inner outcomes on msg_id\n| where esito == \"Errore\"\n| where not (error_msg contains \"rtp/gpd/message\")\n| project\n    [\"Data\"]            = TimeGenerated1,\n    [\"Message ID\"]      = msg_id,\n    [\"Status GPD\"]      = status,\n    [\"EC Tax Code\"]     = ec_tax_code,\n    [\"Debtor Tax Code\"] = debtor_tax_code,\n    [\"IUV\"]             = iuv,\n    [\"Errore\"]          = error_msg\n| sort by [\"Data\"] desc\n| limit 50",
-            "resources": [
-              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
-            ],
-            "resultFormat": "table",
-            "timeColumn": "TimeGenerated"
-          },
-          "datasource": {
-            "type": "grafana-azure-monitor-datasource",
-            "uid": "azure-monitor-oob"
-          },
-          "queryType": "Azure Log Analytics",
-          "refId": "A",
-          "subscription": "$subscription"
-        }
-      ],
-      "title": "❌ Ultimi 50 UPDATE falliti",
-      "type": "table"
-    },
-    {
-      "datasource": {
-        "type": "grafana-azure-monitor-datasource",
-        "uid": "azure-monitor-oob"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "align": "left",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "filterable": true,
-            "footer": {
-              "reducers": []
-            },
-            "inspect": false
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": 0
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 39
-      },
-      "id": 2115,
-      "options": {
-        "cellHeight": "sm",
-        "showHeader": true
-      },
-      "pluginVersion": "12.4.13",
-      "targets": [
-        {
-          "azureLogAnalytics": {
-            "dashboardTime": true,
-            "mode": "raw",
-            "query": "let payloads = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Payload:\"\n| where Message contains \"operation=DELETE\"\n| extend\n    msg_id          = extract(@\"id=(\\d+)\", 1, Message),\n    status          = extract(@\"status=([A-Z_]+)\", 1, Message),\n    ec_tax_code     = extract(@\"ec_tax_code=([^,\\]]+)\", 1, Message),\n    debtor_tax_code = extract(@\"debtor_tax_code=([^,\\]]+)\", 1, Message),\n    iuv             = extract(@\"iuv=([^,\\]]+)\", 1, Message)\n| where isnotempty(msg_id);\nlet outcomes = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Message processed successfully\" or Message startswith \"Error processing message.\"\n| extend\n    msg_id = tostring(Properties.message_id),\n    esito  = iff(Message startswith \"Message processed successfully\", \"Successo\", \"Errore\"),\n    error_msg = iff(Message startswith \"Error\", trim(\" \", replace_string(Message, \"Error processing message.\", \"\")), \"\");\npayloads\n| join kind=inner outcomes on msg_id\n| where esito == \"Errore\"\n| where not (error_msg contains \"rtp/gpd/message\")\n| project\n    [\"Data\"]            = TimeGenerated1,\n    [\"Message ID\"]      = msg_id,\n    [\"Status GPD\"]      = status,\n    [\"EC Tax Code\"]     = ec_tax_code,\n    [\"Debtor Tax Code\"] = debtor_tax_code,\n    [\"IUV\"]             = iuv,\n    [\"Errore\"]          = error_msg\n| sort by [\"Data\"] desc\n| limit 50",
-            "resources": [
-              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
-            ],
-            "resultFormat": "table",
-            "timeColumn": "TimeGenerated"
-          },
-          "datasource": {
-            "type": "grafana-azure-monitor-datasource",
-            "uid": "azure-monitor-oob"
-          },
-          "queryType": "Azure Log Analytics",
-          "refId": "A",
-          "subscription": "$subscription"
-        }
-      ],
-      "title": "❌ Ultimi 50 DELETE falliti",
-      "type": "table"
-    },
-    {
-      "datasource": {
-        "type": "grafana-azure-monitor-datasource",
-        "uid": "azure-monitor-oob"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "align": "left",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "filterable": true,
-            "footer": {
-              "reducers": []
-            },
-            "inspect": false
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": 0
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 39
       },
       "id": 2116,
       "options": {
@@ -1403,7 +1202,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 54
+        "y": 46
       },
       "id": 2117,
       "options": {
@@ -1492,7 +1291,7 @@
         "h": 8,
         "w": 4,
         "x": 12,
-        "y": 54
+        "y": 46
       },
       "id": 2118,
       "options": {
@@ -1567,7 +1366,7 @@
         "h": 8,
         "w": 4,
         "x": 16,
-        "y": 54
+        "y": 46
       },
       "id": 2119,
       "options": {
@@ -1646,7 +1445,7 @@
         "h": 8,
         "w": 4,
         "x": 20,
-        "y": 54
+        "y": 46
       },
       "id": 2120,
       "options": {
@@ -1726,7 +1525,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 62
+        "y": 54
       },
       "id": 2121,
       "options": {
@@ -1756,6 +1555,207 @@
         }
       ],
       "title": "❌ Retry esauriti Consumer → Sender: dettaglio",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 62
+      },
+      "id": 2111,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "let payloads = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Payload:\"\n| where Message contains \"operation=CREATE\"\n| extend\n    msg_id          = extract(@\"id=(\\d+)\", 1, Message),\n    status          = extract(@\"status=([A-Z_]+)\", 1, Message),\n    ec_tax_code     = extract(@\"ec_tax_code=([^,\\]]+)\", 1, Message),\n    debtor_tax_code = extract(@\"debtor_tax_code=([^,\\]]+)\", 1, Message),\n    iuv             = extract(@\"iuv=([^,\\]]+)\", 1, Message)\n| where isnotempty(msg_id);\nlet outcomes = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Message processed successfully\" or Message startswith \"Error processing message.\"\n| extend\n    msg_id = tostring(Properties.message_id),\n    esito  = iff(Message startswith \"Message processed successfully\", \"Successo\", \"Errore\"),\n    error_msg = iff(Message startswith \"Error\", trim(\" \", replace_string(Message, \"Error processing message.\", \"\")), \"\");\npayloads\n| join kind=inner outcomes on msg_id\n| where esito == \"Errore\"\n| where not (error_msg contains \"rtp/gpd/message\")\n| project\n    [\"Data\"]            = TimeGenerated1,\n    [\"Message ID\"]      = msg_id,\n    [\"Status GPD\"]      = status,\n    [\"EC Tax Code\"]     = ec_tax_code,\n    [\"Debtor Tax Code\"] = debtor_tax_code,\n    [\"IUV\"]             = iuv,\n    [\"Errore\"]          = error_msg\n| sort by [\"Data\"] desc\n| limit 50",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "❌ Ultimi 50 CREATE falliti",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 62
+      },
+      "id": 2113,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "let payloads = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Payload:\"\n| where Message contains \"operation=UPDATE\"\n| extend\n    msg_id          = extract(@\"id=(\\d+)\", 1, Message),\n    status          = extract(@\"status=([A-Z_]+)\", 1, Message),\n    ec_tax_code     = extract(@\"ec_tax_code=([^,\\]]+)\", 1, Message),\n    debtor_tax_code = extract(@\"debtor_tax_code=([^,\\]]+)\", 1, Message),\n    iuv             = extract(@\"iuv=([^,\\]]+)\", 1, Message)\n| where isnotempty(msg_id);\nlet outcomes = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Message processed successfully\" or Message startswith \"Error processing message.\"\n| extend\n    msg_id = tostring(Properties.message_id),\n    esito  = iff(Message startswith \"Message processed successfully\", \"Successo\", \"Errore\"),\n    error_msg = iff(Message startswith \"Error\", trim(\" \", replace_string(Message, \"Error processing message.\", \"\")), \"\");\npayloads\n| join kind=inner outcomes on msg_id\n| where esito == \"Errore\"\n| where not (error_msg contains \"rtp/gpd/message\")\n| project\n    [\"Data\"]            = TimeGenerated1,\n    [\"Message ID\"]      = msg_id,\n    [\"Status GPD\"]      = status,\n    [\"EC Tax Code\"]     = ec_tax_code,\n    [\"Debtor Tax Code\"] = debtor_tax_code,\n    [\"IUV\"]             = iuv,\n    [\"Errore\"]          = error_msg\n| sort by [\"Data\"] desc\n| limit 50",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "❌ Ultimi 50 UPDATE falliti",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 70
+      },
+      "id": 2115,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "let payloads = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Payload:\"\n| where Message contains \"operation=DELETE\"\n| extend\n    msg_id          = extract(@\"id=(\\d+)\", 1, Message),\n    status          = extract(@\"status=([A-Z_]+)\", 1, Message),\n    ec_tax_code     = extract(@\"ec_tax_code=([^,\\]]+)\", 1, Message),\n    debtor_tax_code = extract(@\"debtor_tax_code=([^,\\]]+)\", 1, Message),\n    iuv             = extract(@\"iuv=([^,\\]]+)\", 1, Message)\n| where isnotempty(msg_id);\nlet outcomes = AppTraces\n| where AppRoleName == 'rtp-consumer'\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Message processed successfully\" or Message startswith \"Error processing message.\"\n| extend\n    msg_id = tostring(Properties.message_id),\n    esito  = iff(Message startswith \"Message processed successfully\", \"Successo\", \"Errore\"),\n    error_msg = iff(Message startswith \"Error\", trim(\" \", replace_string(Message, \"Error processing message.\", \"\")), \"\");\npayloads\n| join kind=inner outcomes on msg_id\n| where esito == \"Errore\"\n| where not (error_msg contains \"rtp/gpd/message\")\n| project\n    [\"Data\"]            = TimeGenerated1,\n    [\"Message ID\"]      = msg_id,\n    [\"Status GPD\"]      = status,\n    [\"EC Tax Code\"]     = ec_tax_code,\n    [\"Debtor Tax Code\"] = debtor_tax_code,\n    [\"IUV\"]             = iuv,\n    [\"Errore\"]          = error_msg\n| sort by [\"Data\"] desc\n| limit 50",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "❌ Ultimi 50 DELETE falliti",
       "type": "table"
     }
   ],
