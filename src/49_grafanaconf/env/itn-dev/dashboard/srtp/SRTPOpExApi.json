@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Monitoraggio delle API esposte a Enti e Service Provider: delivery-status, get payees (consents) e getByFiscalCode.",
+  "description": "Monitoraggio delle API esposte: Service Registry (rtp-registry), delivery-status, get payees (consents) e getByFiscalCode.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -229,7 +229,7 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "### [Activator](/d/srtp-operational-excellence?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Activator](/d/cosmos-activator?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Consumer](/d/srtp-opex-consumer?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Sender](/d/srtp-opex-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Sender](/d/cosmos-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Security & Authentication](/d/srtp-opex-security?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Webform](/d/srtp-opex-webform?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Service Registry](/d/srtp-opex-registry?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; **▸ API Esposte**",
+        "content": "### [Activator](/d/srtp-operational-excellence?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Activator](/d/cosmos-activator?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Consumer](/d/srtp-opex-consumer?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Sender](/d/srtp-opex-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Sender](/d/cosmos-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Security & Authentication](/d/srtp-opex-security?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Webform](/d/srtp-opex-webform?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; **▸ API Esposte**",
         "mode": "markdown"
       },
       "pluginVersion": "12.4.13",
@@ -244,6 +244,416 @@
         "w": 24,
         "x": 0,
         "y": 2
+      },
+      "id": 5100,
+      "panels": [],
+      "title": "Service Registry",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 3
+      },
+      "id": 5101,
+      "options": {
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "pie",
+        "reduceOptions": {
+          "calcs": [],
+          "fields": "/^Conteggio$/",
+          "values": true
+        },
+        "sort": "desc",
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "AppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"/rtp/service-providers/registry\"\n| summarize Conteggio = count() by [\"Status code\"] = tostring(ResultCode)",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "Panoramica degli accessi totali al Service Registry con status code",
+      "type": "piechart",
+      "description": "Status code restituiti da APIM per GET /rtp/service-providers/registry."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 0,
+          "displayName": "${__field.labels.Series}",
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 16,
+        "x": 8,
+        "y": 3
+      },
+      "id": 5102,
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "sortBy": "Total",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "let _bin = max_of(coalesce(totimespan(\"$api_bin_size\"), 1h), bin(($__timeTo() - $__timeFrom()) / 19999, 1s) + 1s);\nAppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"/rtp/service-providers/registry\"\n| extend Series = iff(ResultCode == \"200\", \"✅ Successo\", \"❌ Fallimento\")\n| make-series Count = count() default = 0 on TimeGenerated from bin($__timeFrom(), _bin) to $__timeTo() step _bin by Series\n| mv-expand TimeGenerated to typeof(datetime), Count to typeof(long)\n| order by TimeGenerated asc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "time_series",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "Accessi al Service Registry (Successi vs Fallimenti)",
+      "type": "timeseries",
+      "description": "Chiamate nel tempo: successi (200) e fallimenti. Il bin si imposta con la variabile “API Esposte · Bin size”."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "id": 5103,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "AppTraces\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Successfully retrieved technical service provider for service provider id:\"\n    or Message startswith \"Successfully retrieved service providers for tsp id:\"\n    or Message startswith \"Successfully transformed registry data\"\n    or Message startswith \"Successfully retrieved service provider data by ID\"\n| summarize [\"Accessi\"] = count() by [\"Microservizio\"] = AppRoleName\n| order by [\"Accessi\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "✅ Accessi con successo al Service Registry per microservizio",
+      "type": "table",
+      "description": "Letture del Service Registry andate a buon fine, per microservizio (rtp-activator, rtp-sender, rtp-sender-v2), dai log applicativi."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "id": 5104,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "AppTraces\n| where $__timeFilter(TimeGenerated)\n| where SeverityLevel >= 3\n| where Message startswith \"Error retrieving technical service provider for service provider id:\"\n    or Message startswith \"Error retrieving service providers for tsp id:\"\n    or Message startswith \"Error retrieving registry data\"\n    or Message startswith \"Error retrieving service provider data\"\n| extend Errore = case(Message startswith \"Error retrieving technical service provider\", \"Recupero TSP per service provider id\", Message startswith \"Error retrieving service providers for tsp id\", \"Recupero SP per TSP id\", Message startswith \"Error retrieving service provider data\", \"Recupero SP per id\", \"Recupero registry completo\")\n| summarize [\"Errori\"] = count() by [\"Microservizio\"] = AppRoleName, [\"Errore\"] = Errore\n| order by [\"Errori\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "❌ Accessi falliti al Service Registry per microservizio",
+      "type": "table",
+      "description": "Letture del Service Registry fallite, per microservizio e tipo di errore, dai log applicativi."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "id": 5105,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "let deps =\n    AppDependencies\n    | where $__timeFilter(TimeGenerated)\n    | where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n    | where Name == \"GET /rtpregistry/registry\"\n    | extend Subject = tostring(Properties[\"Request-X-JWT-Subject\"])\n    | summarize Subject = any(Subject) by OperationId;\n\nAppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"/rtp/service-providers/registry\"\n| join kind=leftouter deps on OperationId\n| summarize\n    [\"Accessi\"] = count(),\n    [\"Successi\"] = countif(ResultCode == \"200\"),\n    [\"Fallimenti\"] = countif(ResultCode != \"200\"),\n    [\"Ultimo accesso\"] = max(TimeGenerated)\n    by [\"Subject\"] = iff(Subject == \"\", \"-\", Subject)\n| extend [\"Ultimo accesso\"] = format_datetime([\"Ultimo accesso\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Accessi\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "Subject dei token che hanno chiamato il Service Registry",
+      "type": "table",
+      "description": "Richieste frontend APIM a GET /rtp/service-providers/registry per subject del token JWT (letto dalla chiamata al backend, \"-\" se la richiesta è respinta prima dell'inoltro)."
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 28
       },
       "id": 6100,
       "panels": [],
@@ -275,7 +685,7 @@
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 3
+        "y": 29
       },
       "id": 6101,
       "options": {
@@ -395,7 +805,7 @@
         "h": 9,
         "w": 16,
         "x": 8,
-        "y": 3
+        "y": 29
       },
       "id": 6102,
       "options": {
@@ -475,9 +885,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
-        "y": 12
+        "y": 38
       },
       "id": 6103,
       "options": {
@@ -490,7 +900,76 @@
           "azureLogAnalytics": {
             "dashboardTime": true,
             "mode": "raw",
-            "query": "AppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName == \"rtp-sender\"\n| where Name has \"GET\" and Name contains \"delivery-status\"\n| where ResultCode != \"200\"\n| project OperationId, TimeGenerated, ResultCode, Url\n| join kind=leftouter (\n    AppExceptions\n    | where $__timeFilter(TimeGenerated)\n    | where AppRoleName == \"rtp-sender\"\n    | project OperationId, InnermostMessage\n) on OperationId\n| extend Motivo = iif(isempty(InnermostMessage), \"N/A\", InnermostMessage)\n| summarize Conteggio = count() by [\"Status Code\"] = ResultCode, [\"Motivo\"] = Motivo, [\"URL\"] = Url\n| order by Conteggio desc",
+            "query": "AppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName == \"rtp-sender\"\n| where Name has \"GET\" and Name contains \"delivery-status\"\n| where ResultCode == \"200\"\n| summarize [\"Accessi\"] = count(), [\"Ultimo accesso\"] = max(TimeGenerated) by [\"Operazione\"] = Name\n| extend [\"Ultimo accesso\"] = format_datetime([\"Ultimo accesso\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Accessi\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "✅ Richieste delivery-status con successo",
+      "type": "table",
+      "description": "Richieste delivery-status con esito 200 per operazione."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 38
+      },
+      "id": 6104,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "AppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName == \"rtp-sender\"\n| where Name has \"GET\" and Name contains \"delivery-status\"\n| where ResultCode != \"200\"\n| project OperationId, TimeGenerated, ResultCode, Url\n| join kind=leftouter (\n    AppExceptions\n    | where $__timeFilter(TimeGenerated)\n    | where AppRoleName == \"rtp-sender\"\n    | project OperationId, InnermostMessage\n) on OperationId\n| extend Motivo = iif(isempty(InnermostMessage), \"N/A\", InnermostMessage)\n| summarize [\"Errori\"] = count() by [\"Status Code\"] = ResultCode, [\"Motivo\"] = Motivo, [\"URL\"] = Url\n| order by [\"Errori\"] desc",
             "resources": [
               "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
               "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
@@ -512,12 +991,81 @@
       "description": "Richieste delivery-status fallite con status code, motivo (da AppExceptions) e URL."
     },
     {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "id": 6105,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "AppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName == \"rtp-sender\"\n| where Name has \"GET\" and Name contains \"delivery-status\"\n| summarize\n    [\"Accessi\"] = count(),\n    [\"Successi\"] = countif(ResultCode == \"200\"),\n    [\"Fallimenti\"] = countif(ResultCode != \"200\"),\n    [\"Ultimo accesso\"] = max(TimeGenerated)\n    by [\"Operazione\"] = Name\n| extend [\"Ultimo accesso\"] = format_datetime([\"Ultimo accesso\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Accessi\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "Richieste delivery-status per operazione",
+      "type": "table",
+      "description": "Totale, successi e fallimenti delle richieste delivery-status per operazione."
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 54
       },
       "id": 6200,
       "panels": [],
@@ -549,7 +1097,7 @@
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 21
+        "y": 55
       },
       "id": 6201,
       "options": {
@@ -669,7 +1217,7 @@
         "h": 9,
         "w": 16,
         "x": 8,
-        "y": 21
+        "y": 55
       },
       "id": 6202,
       "options": {
@@ -749,11 +1297,149 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
-        "y": 30
+        "y": 64
       },
       "id": 6203,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "let deps =\n    AppDependencies\n    | where $__timeFilter(TimeGenerated)\n    | where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n    | where Name startswith \"GET\" and Name contains \"payees\"\n    | extend Subject = tostring(Properties[\"Request-X-JWT-Subject\"])\n    | summarize Subject = any(Subject) by OperationId;\n\nAppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"rtp/payees/consents\"\n| where ResultCode == \"200\"\n| join kind=leftouter deps on OperationId\n| summarize [\"Accessi\"] = count(), [\"Ultimo accesso\"] = max(TimeGenerated) by [\"Subject\"] = iff(Subject == \"\", \"-\", Subject)\n| extend [\"Ultimo accesso\"] = format_datetime([\"Ultimo accesso\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Accessi\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "✅ Accessi alla get payees con successo per Subject",
+      "type": "table",
+      "description": "Richieste frontend APIM con esito 200 per subject del token JWT. Richieste frontend APIM per subject del token JWT (letto dalla chiamata al backend, \"-\" se la richiesta è respinta prima dell'inoltro)."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 64
+      },
+      "id": 6204,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "let deps =\n    AppDependencies\n    | where $__timeFilter(TimeGenerated)\n    | where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n    | where Name startswith \"GET\" and Name contains \"payees\"\n    | extend Subject = tostring(Properties[\"Request-X-JWT-Subject\"])\n    | summarize Subject = any(Subject) by OperationId;\n\nAppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"rtp/payees/consents\"\n| where ResultCode != \"200\"\n| join kind=leftouter deps on OperationId\n| summarize [\"Errori\"] = count(), [\"Ultimo errore\"] = max(TimeGenerated) by [\"Subject\"] = iff(Subject == \"\", \"-\", Subject), [\"Status code\"] = tostring(ResultCode)\n| extend [\"Ultimo errore\"] = format_datetime([\"Ultimo errore\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Errori\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "❌ Accessi alla get payees falliti per Subject e status code",
+      "type": "table",
+      "description": "Richieste frontend APIM fallite per subject e status code. Richieste frontend APIM per subject del token JWT (letto dalla chiamata al backend, \"-\" se la richiesta è respinta prima dell'inoltro)."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 72
+      },
+      "id": 6205,
       "options": {
         "cellHeight": "sm",
         "showHeader": true
@@ -791,7 +1477,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 38
+        "y": 80
       },
       "id": 6300,
       "panels": [],
@@ -823,7 +1509,7 @@
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 39
+        "y": 81
       },
       "id": 6301,
       "options": {
@@ -943,7 +1629,7 @@
         "h": 9,
         "w": 16,
         "x": 8,
-        "y": 39
+        "y": 81
       },
       "id": 6302,
       "options": {
@@ -1023,11 +1709,149 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
-        "y": 48
+        "y": 90
       },
       "id": 6303,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "let deps =\n    AppDependencies\n    | where $__timeFilter(TimeGenerated)\n    | where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n    | where Name startswith \"GET\" and Name contains \"/rtpactivator/activations/payer\"\n    | extend Subject = tostring(Properties[\"Request-X-JWT-Subject\"])\n    | summarize Subject = any(Subject) by OperationId;\n\nAppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"activations/payer\" and Url has \"/status\"\n| where ResultCode == \"200\"\n| join kind=leftouter deps on OperationId\n| summarize [\"Accessi\"] = count(), [\"Ultimo accesso\"] = max(TimeGenerated) by [\"Subject\"] = iff(Subject == \"\", \"-\", Subject)\n| extend [\"Ultimo accesso\"] = format_datetime([\"Ultimo accesso\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Accessi\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "✅ Accessi alla getByFiscalCode con successo per Subject",
+      "type": "table",
+      "description": "Richieste frontend APIM con esito 200 per subject del token JWT. Richieste frontend APIM per subject del token JWT (letto dalla chiamata al backend, \"-\" se la richiesta è respinta prima dell'inoltro)."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 90
+      },
+      "id": 6304,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "pluginVersion": "12.4.13",
+      "targets": [
+        {
+          "azureLogAnalytics": {
+            "dashboardTime": true,
+            "mode": "raw",
+            "query": "let deps =\n    AppDependencies\n    | where $__timeFilter(TimeGenerated)\n    | where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n    | where Name startswith \"GET\" and Name contains \"/rtpactivator/activations/payer\"\n    | extend Subject = tostring(Properties[\"Request-X-JWT-Subject\"])\n    | summarize Subject = any(Subject) by OperationId;\n\nAppRequests\n| where $__timeFilter(TimeGenerated)\n| where AppRoleName startswith 'cstar-' and AppRoleName has 'apim'\n| where Name startswith \"GET\" and Url has \"activations/payer\" and Url has \"/status\"\n| where ResultCode != \"200\"\n| join kind=leftouter deps on OperationId\n| summarize [\"Errori\"] = count(), [\"Ultimo errore\"] = max(TimeGenerated) by [\"Subject\"] = iff(Subject == \"\", \"-\", Subject), [\"Status code\"] = tostring(ResultCode)\n| extend [\"Ultimo errore\"] = format_datetime([\"Ultimo errore\"], \"yyyy-MM-dd HH:mm:ss\")\n| order by [\"Errori\"] desc",
+            "resources": [
+              "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw",
+              "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+            ],
+            "resultFormat": "table",
+            "timeColumn": "TimeGenerated"
+          },
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "queryType": "Azure Log Analytics",
+          "refId": "A",
+          "subscription": "$subscription"
+        }
+      ],
+      "title": "❌ Accessi alla getByFiscalCode falliti per Subject e status code",
+      "type": "table",
+      "description": "Richieste frontend APIM fallite per subject e status code. Richieste frontend APIM per subject del token JWT (letto dalla chiamata al backend, \"-\" se la richiesta è respinta prima dell'inoltro)."
+    },
+    {
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-oob"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 98
+      },
+      "id": 6305,
       "options": {
         "cellHeight": "sm",
         "showHeader": true
