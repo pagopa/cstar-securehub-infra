@@ -1,0 +1,102 @@
+{
+  "name": "blob_file_processing_error_log_csv",
+  "properties": {
+    "description": "File di log tecnico per gli sviluppatori (generato solo in caso di righe KO) con dettaglio DB e messaggio di errore tecnico per analisi ticket",
+    "linkedServiceName": {
+      "referenceName": "${domain}-report-trx-blob-storage-ls",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "containerName": {
+        "type": "String",
+        "defaultValue": "refund"
+      },
+      "initiativeId": {
+        "type": "String"
+      },
+      "merchantId": {
+        "type": "String"
+      },
+      "requestId": {
+        "type": "String"
+      },
+      "logFileName": {
+        "type": "String"
+      }
+    },
+    "annotations": [
+      "File Processing",
+      "IdPay"
+    ],
+    "type": "DelimitedText",
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobStorageLocation",
+        "fileName": {
+          "value": "@dataset().logFileName",
+          "type": "Expression"
+        },
+        "folderPath": {
+          "value": "@concat('initiative/', dataset().initiativeId, '/merchant/', dataset().merchantId, '/revoked/', dataset().requestId, '/log')",
+          "type": "Expression"
+        },
+        "container": {
+          "value": "@dataset().containerName",
+          "type": "Expression"
+        }
+      },
+      "columnDelimiter": ";",
+      "escapeChar": "\\",
+      "firstRowAsHeader": true,
+      "quoteChar": "\"",
+      "encodingName": "UTF-8"
+    },
+    "schema": [
+      {
+        "name": "RunId",
+        "type": "String"
+      },
+      {
+        "name": "RequestId",
+        "type": "String"
+      },
+      {
+        "name": "BatchNo",
+        "type": "String"
+      },
+      {
+        "name": "RowNum",
+        "type": "String"
+      },
+      {
+        "name": "IdTransazione",
+        "type": "String"
+      },
+      {
+        "name": "IdEsercente",
+        "type": "String"
+      },
+      {
+        "name": "CodiceVoucher",
+        "type": "String"
+      },
+      {
+        "name": "Esito",
+        "type": "String"
+      },
+      {
+        "name": "Motivazione",
+        "type": "String"
+      },
+      {
+        "name": "DettaglioTecnico",
+        "type": "String"
+      },
+      {
+        "name": "Timestamp",
+        "type": "String"
+      }
+    ]
+  },
+  "type": "Microsoft.DataFactory/factories/datasets"
+}

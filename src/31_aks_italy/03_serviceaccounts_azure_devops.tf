@@ -25,7 +25,8 @@ resource "kubernetes_role_binding" "deployer_binding" {
     kubernetes_namespace.ingress.metadata[0].name,
     kubernetes_namespace.monitoring.metadata[0].name,
     # kubernetes_namespace.namespace_argocd.metadata[0].name,
-    "keycloak"
+    "keycloak",
+    "listmonk"
   ])
 
   metadata {

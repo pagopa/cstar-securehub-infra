@@ -70,13 +70,11 @@ resources:
   limits:
     cpu: "1"
     memory: 512Mi
-%{ if smtp_enabled ~}
-
 extraManifests:
   - apiVersion: batch/v1
     kind: Job
     metadata:
-      name: listmonk-configure-smtp
+      name: listmonk-configure-settings
       annotations:
         argocd.argoproj.io/hook: PostSync
         argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
@@ -100,18 +98,21 @@ extraManifests:
             seccompProfile:
               type: RuntimeDefault
           containers:
-            - name: configure-smtp
+            - name: configure-settings
               image: python:3.13-alpine
               command: ["python", "-c"]
               args:
                 - |
-                  ${indent(18, smtp_setup_script)}
+                  ${indent(18, listmonk_settings_script)}
               envFrom:
                 - secretRef:
                     name: listmonk-smtp
+                    optional: true
               env:
                 - name: LISTMONK_URL
                   value: "https://${listmonk_ingress_hostname}"
+                - name: LISTMONK_ROOT_URL
+                  value: "${listmonk_root_url}"
                 - name: LISTMONK_ADMIN_USERNAME
                   value: admin
                 - name: LISTMONK_ADMIN_PASSWORD
@@ -119,6 +120,8 @@ extraManifests:
                     secretKeyRef:
                       name: listmonk-bootstrap
                       key: LISTMONK_ADMIN_PASSWORD
+                - name: SMTP_ENABLED
+                  value: "${smtp_enabled}"
               resources:
                 requests:
                   cpu: 50m
@@ -131,4 +134,3 @@ extraManifests:
                 readOnlyRootFilesystem: true
                 capabilities:
                   drop: ["ALL"]
-%{ endif ~}
