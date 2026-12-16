@@ -17,7 +17,7 @@ data "azurerm_key_vault_secret" "cloudo_slack_token" {
 
 data "azurerm_key_vault_secret" "opsgenie_token" {
   count        = var.env_short == "p" ? 1 : 0
-  name         = "opsgenie-webhook-token"
+  name         = "opsgenie-cstar-infra-webhook-token"
   key_vault_id = data.azurerm_key_vault.key_vault.id
 }
 

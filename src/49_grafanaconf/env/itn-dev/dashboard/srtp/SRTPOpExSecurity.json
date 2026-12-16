@@ -52,7 +52,7 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "### [Activator](/d/srtp-operational-excellence?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Activator](/d/cosmos-activator?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Consumer](/d/srtp-opex-consumer?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Sender](/d/srtp-opex-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Sender](/d/cosmos-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; **▸ Security & Authentication** &nbsp;&nbsp;|&nbsp;&nbsp; [Webform](/d/srtp-opex-webform?from=now-7d&to=now)",
+        "content": "### [Activator](/d/srtp-operational-excellence?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Activator](/d/cosmos-activator?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Consumer](/d/srtp-opex-consumer?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Sender](/d/srtp-opex-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Sender](/d/cosmos-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; **▸ Security & Authentication** &nbsp;&nbsp;|&nbsp;&nbsp; [Webform](/d/srtp-opex-webform?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Service Registry](/d/srtp-opex-registry?from=now-7d&to=now)",
         "mode": "markdown"
       },
       "pluginVersion": "12.4.13",
@@ -581,7 +581,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 8,
         "x": 0,
         "y": 25
       },
@@ -933,8 +933,8 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 12,
+        "w": 8,
+        "x": 8,
         "y": 25
       },
       "id": 3202,
@@ -990,6 +990,21 @@
       ],
       "title": "Status code chiamate verso endpoint di stacco token Poste",
       "type": "piechart"
+    },
+    {
+      "id": 3203,
+      "type": "text",
+      "title": "Token endpoint Bancomat",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 25
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "\n\n### Flowpay non fa stacco token\n\nBancomat (Flowpay) non usa OAuth2: nessun endpoint di token da monitorare.\n"
+      }
     },
     {
       "collapsed": false,

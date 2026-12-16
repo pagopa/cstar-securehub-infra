@@ -322,3 +322,13 @@ variable "listmonk_smtp_enabled" {
   description = "Publish PARI SMTP settings to the platform-managed listmonk namespace."
   default     = false
 }
+
+variable "bonus_elettrodomestici_initiative_id" {
+  type        = string
+  description = "Initiative ID for BONUS_ELETTRODOMESTICI in RDB initiatives_config."
+}
+
+variable "bonus_decoder_initiative_id" {
+  type        = string
+  description = "Initiative ID for BONUS_DECODER in RDB initiatives_config."
+}

@@ -1,19 +1,19 @@
-prefix               = "pagopa"
+prefix               = "cstar"
 env_short            = "u"
 env                  = "uat"
 location_short_ita   = "itn"
-location_short       = "weu"
 cloudo_function_tier = "basic"
 cloudo_ui_tier       = "basic"
 
 ### External resources
-application_insisght_name                = "pagopa-u-appinsights"
-application_insisght_resource_group_name = "pagopa-u-monitor-rg"
+application_insisght_name                = "cstar-u-appinsights"
+application_insisght_resource_group_name = "cstar-u-monitor-rg"
+
 
 # ClouDO orchestrator parameters
 cloudo_orchestrator = {
   image_name        = "pagopa/cloudo-orchestrator"
-  image_tag         = "0.30.2"
+  image_tag         = "0.31.0"
   registry_url      = "https://ghcr.io"
   registry_username = "payments-cloud-bot"
 }
@@ -21,7 +21,7 @@ cloudo_orchestrator = {
 # ClouDO UI parameters
 cloudo_ui = {
   image_name        = "pagopa/cloudo-ui"
-  image_tag         = "0.21.2"
+  image_tag         = "0.22.0"
   registry_url      = "https://ghcr.io"
   registry_username = "payments-cloud-bot"
 }
@@ -29,7 +29,7 @@ cloudo_ui = {
 # ClouDO worker parameters
 cloudo_worker = {
   image_name        = "pagopa/cloudo-worker"
-  image_tag         = "0.26.3"
+  image_tag         = "0.27.0-1"
   registry_url      = "https://ghcr.io"
   registry_username = "payments-cloud-bot"
 }
@@ -37,7 +37,7 @@ cloudo_worker = {
 # ClouDO agent parameters
 cloudo_agent = {
   image_name        = "pagopa/cloudo-agent"
-  image_tag         = "0.2.1"
+  image_tag         = "0.2.2"
   registry_url      = "https://ghcr.io"
   registry_username = "payments-cloud-bot"
 }

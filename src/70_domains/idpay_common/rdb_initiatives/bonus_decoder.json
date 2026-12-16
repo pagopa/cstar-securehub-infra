@@ -1,0 +1,127 @@
+{
+  "initiativeName": "BONUS_DECODER",
+  "categories": {
+    "DS": {
+      "csvTemplate": "DECODER_STANDARD",
+      "externalChecks": [],
+      "productMapper": "DECODER",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "DT": {
+      "csvTemplate": "DECODER_STANDARD",
+      "externalChecks": [],
+      "productMapper": "DECODER",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "DTC": {
+      "csvTemplate": "DECODER_STANDARD",
+      "externalChecks": [],
+      "productMapper": "DECODER",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "DTS": {
+      "csvTemplate": "DECODER_STANDARD",
+      "externalChecks": [],
+      "productMapper": "DECODER",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    },
+    "DTSC": {
+      "csvTemplate": "DECODER_STANDARD",
+      "externalChecks": [],
+      "productMapper": "DECODER",
+      "inputIdentifierField": "Codice GTIN/EAN"
+    }
+  },
+  "csvTemplates": {
+    "DECODER_STANDARD": {
+      "headers": [
+        "Codice GTIN/EAN",
+        "Codice Prodotto",
+        "Categoria",
+        "Marca",
+        "Modello",
+        "Scart",
+        "Connessione IP",
+        "Scheda tecnica"
+      ],
+      "rules": [
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_GTIN_EAN",
+          "field": "Codice GTIN/EAN",
+          "value": "^[a-zA-Z0-9]{1,14}$"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_CODE_PRODUCT_NOT_NULL",
+          "field": "Codice Prodotto",
+          "value": "^(?!.*[&\"'<>%$:,;=])[\\x20-\\x7E]{1,100}$"
+        },
+        {
+          "key": "EQUALS_CATEGORY",
+          "errorKey": "ERROR_CATEGORY_PRODUCTS",
+          "field": "Categoria"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_BRAND",
+          "field": "Marca",
+          "value": "^[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_MODEL",
+          "field": "Modello",
+          "value": "^[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_SCART",
+          "field": "Scart",
+          "value": "(?iu)^(si|sì|no)$"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_CONNECTIVITY",
+          "field": "Connessione IP",
+          "value": "^(?i)(LAN|WI-FI|LAN e WI-FI|Nessuna)$"
+        },
+        {
+          "key": "REGEX",
+          "errorKey": "ERROR_TECHNICAL_SHEET_URL",
+          "field": "Scheda tecnica",
+          "value": "(?i)^(Nessuna|www\\.[^\\s]+)$"
+        }
+      ]
+    }
+  },
+  "externalCheckTemplates": {},
+  "stateTransitions": {
+    "invitalia": {
+      "WAIT_APPROVED": [
+        "UPLOADED",
+        "SUPERVISED"
+      ],
+      "REJECTED": [
+        "UPLOADED",
+        "SUPERVISED"
+      ],
+      "SUPERVISED": [
+        "UPLOADED"
+      ]
+    },
+    "invitalia_admin": {
+      "APPROVED": [
+        "WAIT_APPROVED"
+      ],
+      "UPLOADED": [
+        "WAIT_APPROVED"
+      ]
+    }
+  },
+  "allowedReloadStatuses": [
+    "UPLOADED",
+    "REJECTED"
+  ],
+  "dmDate": "19/05/2026"
+}
