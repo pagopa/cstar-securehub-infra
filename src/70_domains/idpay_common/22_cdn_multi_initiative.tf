@@ -303,15 +303,15 @@ module "cdn_multi_initiative" {
 
           conditions = [
             {
-              type         = "url_path"
-              operator     = "RegEx"
+              type     = "url_path"
+              operator = "RegEx"
               # Match su bonusnotfound/<qualunque-segmento> e sotto-path.
               match_values = ["^/?bonusnotfound/[^/]+(/.*)?$"]
               negate       = false
             },
             {
-              type         = "url_path"
-              operator     = "RegEx"
+              type     = "url_path"
+              operator = "RegEx"
               # Esclude i tre path esplicitamente consentiti (solo path esatto).
               match_values = ["^/?bonusnotfound/(utente|elenco-prodotti|lista-punti-vendita)$"]
               negate       = true
@@ -340,22 +340,22 @@ module "cdn_multi_initiative" {
 
           conditions = [
             {
-              type         = "url_path"
-              operator     = "RegEx"
+              type     = "url_path"
+              operator = "RegEx"
               # Matche path multipli: /<something>/<more>/<stuff>
               match_values = ["^/?([^/]+)(/.*)+$"]
               negate       = false
             },
             {
-              type         = "url_path"
-              operator     = "RegEx"
+              type     = "url_path"
+              operator = "RegEx"
               # Applica il redirect solo ai path sotto iniziative note.
               match_values = ["^/?(${local.multi_initiatives_regex})(/.*)?$"]
               negate       = false
             },
             {
-              type         = "url_path"
-              operator     = "RegEx"
+              type     = "url_path"
+              operator = "RegEx"
               # Esclude i percorsi SPA validi (/iniziativa/<frontend>/...).
               match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})(/.*)?$"]
               negate       = true
