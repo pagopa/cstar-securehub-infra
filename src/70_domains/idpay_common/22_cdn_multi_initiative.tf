@@ -127,7 +127,56 @@ module "cdn_multi_initiative" {
           ]
         }
 
-        # Redirect unknown initiative roots and all their descendant paths.
+        "RedirectRootAndBonusRoot" = {
+          order             = 3
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?((${local.multi_initiatives_regex})/?)?$"]
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound"
+          }]
+        }
+
+        # Preserve the utente fallback before the generic unknown-bonus redirect.
+        "RedirectUnknownBonusUtente" = {
+          order             = 4
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?[^/]+/utente/?$"]
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?(${local.multi_initiatives_regex}|bonusnotfound|esercente)(/.*)?$"]
+              negate       = true
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound/utente"
+          }]
+        }
+
+        # Redirect unknown initiative roots and all their remaining descendant paths.
         # Preserve the fallback and the standalone esercente application.
         "RedirectUnknownBonus" = {
           order             = 5
