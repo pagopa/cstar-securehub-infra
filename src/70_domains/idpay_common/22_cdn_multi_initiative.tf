@@ -127,9 +127,9 @@ module "cdn_multi_initiative" {
           ]
         }
 
-        # Redirect only /<bonus>/utente for initiatives not listed in local.multi_initiatives.
-        # Exclude bonusnotfound to prevent redirecting the fallback page to itself.
-        "RedirectUnknownUserBonus" = {
+        # Redirect unknown initiative roots and all their descendant paths.
+        # Preserve the fallback and the standalone esercente application.
+        "RedirectUnknownBonus" = {
           order             = 5
           behavior_on_match = "Stop"
 
@@ -137,12 +137,12 @@ module "cdn_multi_initiative" {
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?[^/]+/utente/?$"]
+              match_values = ["^/?[^/]+(/.*)?$"]
             },
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?(${local.multi_initiatives_regex}|bonusnotfound)/utente/?$"]
+              match_values = ["^/?(${local.multi_initiatives_regex}|bonusnotfound|esercente)(/.*)?$"]
               negate       = true
             }
           ]
@@ -152,11 +152,45 @@ module "cdn_multi_initiative" {
             redirect_type = "Found"
             protocol      = "Https"
             hostname      = ""
-            path          = "/bonusnotfound/utente"
+            path          = "/bonusnotfound"
           }]
         }
 
-        # Serve index.html for known initiative SPAs and bonusnotfound/utente.
+        # Serve the fallback SPA without changing asset or explicit file paths.
+        "RewriteBonusNotFoundSpaRouting" = {
+          order             = 8
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?bonusnotfound/assets(/.*)?$"]
+              negate       = true
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?bonusnotfound(/.*)?$"]
+              negate       = false
+            },
+            {
+              type         = "url_file_extension"
+              operator     = "LessThanOrEqual"
+              match_values = ["0"]
+              negate       = false
+            }
+          ]
+
+          actions = [{
+            type                    = "rewrite"
+            source_pattern          = "/"
+            destination             = "/bonusnotfound/index.html"
+            preserve_unmatched_path = false
+          }]
+        }
+
+        # Serve index.html for known initiative SPAs.
         # Assets and explicit file requests keep their original paths.
         "RewriteInitiativeSpaRouting" = {
           order             = 10
@@ -166,13 +200,13 @@ module "cdn_multi_initiative" {
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?((${local.multi_initiatives_regex})/(${local.multi_fe_regex})|bonusnotfound/utente)/assets(/.*)?$"]
+              match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})/assets(/.*)?$"]
               negate       = true
             },
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?((${local.multi_initiatives_regex})/(${local.multi_fe_regex})|bonusnotfound/utente)(/.*)?$"]
+              match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})(/.*)?$"]
               negate       = false
             },
             {
