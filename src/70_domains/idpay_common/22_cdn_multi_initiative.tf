@@ -275,7 +275,7 @@ module "cdn_multi_initiative" {
         }
 
         "RedirectInvalidEsercentePath" = {
-          order             = 18
+          order             = 20
           behavior_on_match = "Stop"
 
           conditions = [
@@ -284,6 +284,81 @@ module "cdn_multi_initiative" {
               operator     = "RegEx"
               match_values = ["^/?[^/]+/esercente(/.*)?$"]
               negate       = false
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound"
+          }]
+        }
+
+        # Rewrite bonusnotfound/<any> a meno dei path esplicitamente permessi
+        "RewriteBonusNotFoundSubpaths" = {
+          order             = 7
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              # Match su bonusnotfound/<qualunque-segmento> e sotto-path.
+              match_values = ["^/?bonusnotfound/[^/]+(/.*)?$"]
+              negate       = false
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              # Esclude i tre path esplicitamente consentiti (solo path esatto).
+              match_values = ["^/?bonusnotfound/(utente|elenco-prodotti|lista-punti-vendita)$"]
+              negate       = true
+            },
+            {
+              type         = "url_file_extension"
+              operator     = "LessThanOrEqual"
+              match_values = ["0"]
+              negate       = false
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound"
+          }]
+        }
+
+        # Redirect qualsiasi /<nomebonus>/** diverso dagli SPA principali a /bonusnotfound
+        "RedirectUnknownBonusWildcard" = {
+          order             = 91
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              # Matche path multipli: /<something>/<more>/<stuff>
+              match_values = ["^/?([^/]+)(/.*)+$"]
+              negate       = false
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              # Applica il redirect solo ai path sotto iniziative note.
+              match_values = ["^/?(${local.multi_initiatives_regex})(/.*)?$"]
+              negate       = false
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              # Esclude i percorsi SPA validi (/iniziativa/<frontend>/...).
+              match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})(/.*)?$"]
+              negate       = true
             }
           ]
 
