@@ -13,19 +13,7 @@
       "productMapper": "DECODER",
       "inputIdentifierField": "Codice GTIN/EAN"
     },
-    "DTC": {
-      "csvTemplate": "DECODER_STANDARD",
-      "externalChecks": [],
-      "productMapper": "DECODER",
-      "inputIdentifierField": "Codice GTIN/EAN"
-    },
     "DTS": {
-      "csvTemplate": "DECODER_STANDARD",
-      "externalChecks": [],
-      "productMapper": "DECODER",
-      "inputIdentifierField": "Codice GTIN/EAN"
-    },
-    "DTSC": {
       "csvTemplate": "DECODER_STANDARD",
       "externalChecks": [],
       "productMapper": "DECODER",
