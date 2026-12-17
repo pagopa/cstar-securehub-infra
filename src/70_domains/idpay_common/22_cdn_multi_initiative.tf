@@ -225,21 +225,43 @@ module "cdn_multi_initiative" {
           }]
         }
 
-        "RewriteEsercente" = {
-          order             = 20
+        "RedirectInvalidEsercentePath" = {
+          order             = 18
           behavior_on_match = "Stop"
 
           conditions = [
             {
               type         = "url_path"
-              operator     = "BeginsWith"
-              match_values = ["^/esercente/assets/"]
+              operator     = "RegEx"
+              match_values = ["^/?[^/]+/esercente(/.*)?$"]
+              negate       = false
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound"
+          }]
+        }
+
+        "RewriteEsercente" = {
+          order             = 19
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?esercente/assets(/.*)?$"]
               negate       = true
             },
             {
               type         = "url_path"
-              operator     = "BeginsWith"
-              match_values = ["/esercente/"]
+              operator     = "RegEx"
+              match_values = ["^/?esercente(/.*)?$"]
               negate       = false
             },
             {
@@ -253,7 +275,7 @@ module "cdn_multi_initiative" {
 
           actions = [{
             type                    = "rewrite"
-            source_pattern          = "/esercente"
+            source_pattern          = "/"
             destination             = "/esercente/index.html"
             preserve_unmatched_path = false
           }]
