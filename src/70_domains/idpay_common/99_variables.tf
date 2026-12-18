@@ -343,7 +343,7 @@ variable "igrue_export_initiatives" {
     interval                 = optional(number, 1)
     week_days                = optional(list(string), ["Monday"])
     start_time               = optional(string, "2026-12-01T00:00:00Z")
-    hours                    = optional(list(number), [4])
+    hours                    = optional(list(number), [2])
     minutes                  = optional(list(number), [0])
     codice_intervento        = string
     codice_fonte_finanziaria = string
