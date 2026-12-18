@@ -380,6 +380,10 @@
                       "initiativeId": {
                         "value": "@pipeline().parameters.initiativeId",
                         "type": "Expression"
+                      },
+                      "exportId": {
+                        "value": "@item().exportId",
+                        "type": "Expression"
                       }
                     }
                   }
@@ -416,7 +420,8 @@
                   "type": "DatasetReference",
                   "parameters": {
                     "fileName": "@concat('E56_', replace(variables('dataScarico'), '-', ''), '_', substring(concat('0000000', string(item().numeroScarico)), length(string(item().numeroScarico)), 7), '.txt')",
-                    "initiativeId": "@pipeline().parameters.initiativeId"
+                    "initiativeId": "@pipeline().parameters.initiativeId",
+                    "exportId": "@item().exportId"
                   }
                 },
                 "fieldList": [
