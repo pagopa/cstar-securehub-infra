@@ -263,6 +263,19 @@ locals {
     }
   }
 
+  # Log Analytics - Active users snapshot (Logs Ingestion API)
+  active_users_table          = "SrtpActiveUsers_CL"
+  active_users_stream         = "Custom-${local.active_users_table}"
+  active_users_retention_days = 30
+  active_users_dce_name       = "${local.project}-active-users-dce"
+  active_users_dcr_name       = "${local.project}-active-users-dcr"
+  active_users_columns = [
+    { name = "TimeGenerated", type = "datetime" },
+    { name = "Psp", type = "string" },
+    { name = "ActiveUsers", type = "long" },
+    { name = "PipelineRunId", type = "string" },
+  ]
+
   # Workload Identity
   rtp_sender_workload_identity_name    = "${var.domain}-${var.location_short}-workload-identity"
   rtp_sender_workload_identity_rg_name = local.aks_resource_group_name

@@ -79,6 +79,7 @@
 | <a name="input_location_short"></a> [location\_short](#input\_location\_short) | Location short like eg: neu, weu.. | `string` | n/a | yes |
 | <a name="input_prefix"></a> [prefix](#input\_prefix) | n/a | `string` | n/a | yes |
 | <a name="input_srtp_alerts_enabled"></a> [srtp\_alerts\_enabled](#input\_srtp\_alerts\_enabled) | Enable SRTP alerts | `bool` | `false` | no |
+| <a name="input_srtp_incident_alerts_enabled"></a> [srtp\_incident\_alerts\_enabled](#input\_srtp\_incident\_alerts\_enabled) | Enable the incident severity alerts (impact x importance matrix). Rules are created when srtp\_alerts\_enabled is true, but stay disabled until this flag is set. | `bool` | `false` | no |
 | <a name="input_srtp_jsm_alerts_enabled"></a> [srtp\_jsm\_alerts\_enabled](#input\_srtp\_jsm\_alerts\_enabled) | Enable JSM notifications for SRTP alerts | `bool` | `false` | no |
 
 ## Outputs

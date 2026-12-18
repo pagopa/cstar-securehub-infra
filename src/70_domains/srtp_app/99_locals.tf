@@ -45,4 +45,7 @@ locals {
   ### ARGOCD
   argocd_namespace    = "argocd"
   argocd_internal_url = "argocd.${var.location_short}.${local.dns_zone_internal}"
+
+  # Log Analytics - Active users snapshot (table managed in srtp_common)
+  active_users_table = "SrtpActiveUsers_CL"
 }
