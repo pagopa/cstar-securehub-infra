@@ -1,0 +1,331 @@
+{
+  "name": "df_write_igrue_e56",
+  "properties": {
+    "type": "MappingDataFlow",
+    "typeProperties": {
+      "sources": [
+        {
+          "linkedService": {
+            "referenceName": "idpay-Kusto-idpay-ls",
+            "type": "LinkedServiceReference"
+          },
+          "name": "srcAnchor"
+        }
+      ],
+      "sinks": [
+        {
+          "dataset": {
+            "referenceName": "ds_igrue_e56_refund_txt",
+            "type": "DatasetReference"
+          },
+          "name": "sinkTxtE56"
+        }
+      ],
+      "transformations": [
+        {
+          "name": "deserializzaLotti"
+        },
+        {
+          "name": "flattenLotti"
+        },
+        {
+          "name": "estraiCampiLotto"
+        },
+        {
+          "name": "deserializzaAnagrafiche"
+        },
+        {
+          "name": "aggAnagrafiche"
+        },
+        {
+          "name": "flattenAnagrafiche"
+        },
+        {
+          "name": "parseAnagrafica"
+        },
+        {
+          "name": "estraiCampiAnagrafici"
+        },
+        {
+          "name": "associaAnagrafiche"
+        },
+        {
+          "name": "normalizzaAnagrafiche"
+        },
+        {
+          "name": "validaAnagrafiche"
+        },
+        {
+          "name": "generaDettaglioE56"
+        },
+        {
+          "name": "calcolaLunghezzaE56"
+        },
+        {
+          "name": "validaDettaglioE56"
+        },
+        {
+          "name": "rilevaErroriE56"
+        },
+        {
+          "name": "aggregaDettagliE56"
+        },
+        {
+          "name": "calcolaQuadraturaE56"
+        },
+        {
+          "name": "validaQuadraturaE56"
+        },
+        {
+          "name": "consentiGenerazioneE56"
+        },
+        {
+          "name": "ordinaDettagliE56"
+        },
+        {
+          "name": "valorizzaDataScarico"
+        },
+        {
+          "name": "validaPayloadE56"
+        },
+        {
+          "name": "consentiScritturaE56"
+        },
+          {
+            "name": "selezionaPayloadE56"
+          },
+          {
+            "name": "completaTerminatoreE56"
+          }
+        ],
+      "scriptLines": [
+        "parameters{",
+        "     dataScarico as string,",
+        "     numeroScarico as string,",
+        "     merchantAnagrafiche as string,",
+        "     initiativeId as string,",
+        "     codiceIntervento as string,",
+        "     codiceFonteFinanziaria as string,",
+        "     codiceGestionaleSpesa as string,",
+        "     tipoPagamento as string,",
+        "     descrizioneCausale as string,",
+        "     lottiChunkBase64 as string",
+        "}",
+        "source(output(",
+        "          anchor as string",
+        "     ),",
+        "     allowSchemaDrift: true,",
+        "     validateSchema: false,",
+        "     format: 'query',",
+        "     query: \"datatable(anchor:string)['1']\",",
+        "     store: 'azuredataexplorer') ~> srcAnchor",
+        "srcAnchor parse(lotti = concat('{\"items\":', fromBase64($lottiChunkBase64), '}') ? (items as (initiativeId as string, rewardBatchId as string, merchantId as string, fiscalCode as string, vatNumber as string, businessName as string, ibanIT as string, importoCents as long, progressivo as long, numeroPagamentiAttesi as long)[]),",
+        "     format: 'json',",
+        "     documentForm: 'singleDocument') ~> deserializzaLotti",
+        "deserializzaLotti foldDown(unroll(lotti.items),",
+        "     mapColumn(",
+        "          lotto = lotti.items",
+        "     ),",
+        "     skipDuplicateMapInputs: false,",
+        "     skipDuplicateMapOutputs: false) ~> flattenLotti",
+        "flattenLotti derive(initiativeId = lotto.initiativeId,",
+        "          rewardBatchId = lotto.rewardBatchId,",
+        "          merchantId = lotto.merchantId,",
+        "          fiscalCode = trim(coalesce(lotto.fiscalCode, '')),",
+        "          vatNumber = trim(coalesce(lotto.vatNumber, '')),",
+        "          businessName = trim(coalesce(lotto.businessName, '')),",
+        "          ibanIT = upper(replace(coalesce(lotto.ibanIT, ''), ' ', '')),",
+        "          importoCents = lotto.importoCents,",
+        "          progressivo = lotto.progressivo,",
+        "          numeroPagamentiAttesi = lotto.numeroPagamentiAttesi) ~> estraiCampiLotto",
+        "aggAnagrafiche parse(anagrafiche = concat('{\"items\":', fromBase64($merchantAnagrafiche), '}') ? (items as string[]),",
+        "     format: 'json',",
+        "     documentForm: 'singleDocument') ~> deserializzaAnagrafiche",
+        "estraiCampiLotto aggregate(numeroLotti = count()) ~> aggAnagrafiche",
+        "deserializzaAnagrafiche foldDown(unroll(anagrafiche.items),",
+        "     mapColumn(",
+        "          anagraficaJson = anagrafiche.items",
+        "     ),",
+        "     skipDuplicateMapInputs: false,",
+        "     skipDuplicateMapOutputs: false) ~> flattenAnagrafiche",
+        "flattenAnagrafiche parse(datiAnagrafici = concat('{\"campi\":', anagraficaJson, '}') ? (campi as string[]),",
+        "     format: 'json',",
+        "     documentForm: 'singleDocument') ~> parseAnagrafica",
+        "parseAnagrafica derive(merchantIdSelfcare = datiAnagrafici.campi[1],",
+        "          fiscalCodeAdx = datiAnagrafici.campi[2],",
+        "          vatNumberAdx = datiAnagrafici.campi[3],",
+        "          taxCodeSelfcare = datiAnagrafici.campi[4],",
+        "          institutionType = datiAnagrafici.campi[5],",
+        "          legalForm = datiAnagrafici.campi[6],",
+        "          denominazione = datiAnagrafici.campi[7],",
+        "          via = datiAnagrafici.campi[8],",
+        "          cap = datiAnagrafici.campi[9],",
+        "          comune = datiAnagrafici.campi[10],",
+        "          provincia = datiAnagrafici.campi[11],",
+        "          nazione = datiAnagrafici.campi[12],",
+        "          numeroOnboarding = toInteger(datiAnagrafici.campi[13]),",
+        "          vatNumberSelfcare = datiAnagrafici.campi[14]) ~> estraiCampiAnagrafici",
+        "estraiCampiLotto, estraiCampiAnagrafici join(merchantId == merchantIdSelfcare,",
+        "     joinType:'left',",
+        "     matchType:'exact',",
+        "     ignoreSpaces: false,",
+        "     broadcast: 'auto') ~> associaAnagrafiche",
+        "associaAnagrafiche derive(denominazione = upper(trim(coalesce(denominazione, ''))),",
+        "          via = upper(trim(coalesce(via, ''))),",
+        "          cap = trim(coalesce(cap, '')),",
+        "          comune = upper(trim(coalesce(comune, ''))),",
+        "          provincia = upper(trim(coalesce(provincia, ''))),",
+        "          nazione = upper(trim(coalesce(nazione, ''))),",
+        "          codiceFiscaleBeneficiario = upper(trim(coalesce(taxCodeSelfcare, ''))),",
+        "          dittaIndividuale = institutionType == 'PRV_PF',",
+        "          pivaBeneficiario = iif(!isNull(vatNumberSelfcare) && trim(vatNumberSelfcare) != '', trim(vatNumberSelfcare), trim(coalesce(vatNumber, '')))) ~> normalizzaAnagrafiche",
+        "normalizzaAnagrafiche assert(expectTrue(coalesce((!isNull(merchantIdSelfcare) && trim(coalesce(merchantIdSelfcare, '')) != ''), false()), false, 'MERCHANT_NOT_FOUND', null, 'MERCHANT_NOT_FOUND'),",
+        "     expectTrue(coalesce((regexMatch(pivaBeneficiario, '^[0-9]{11}$')), false()), false, 'INVALID_VAT_NUMBER', null, 'INVALID_VAT_NUMBER'),",
+        "     expectTrue(coalesce((regexMatch(denominazione, '^[ -~]{1,60}$')), false()), false, 'INVALID_BUSINESS_NAME', null, 'INVALID_BUSINESS_NAME'),",
+        "     expectTrue(coalesce((regexMatch(via, '^[ -~]{1,40}$')), false()), false, 'INVALID_ADDRESS', null, 'INVALID_ADDRESS'),",
+        "     expectTrue(coalesce((regexMatch(cap, '^[0-9]{5}$')), false()), false, 'INVALID_ZIP_CODE', null, 'INVALID_ZIP_CODE'),",
+        "     expectTrue(coalesce((regexMatch(comune, '^[ -~]{1,31}$')), false()), false, 'INVALID_CITY', null, 'INVALID_CITY'),",
+        "     expectTrue(coalesce((regexMatch(provincia, '^[A-Z]{2}$')), false()), false, 'INVALID_PROVINCE', null, 'INVALID_PROVINCE'),",
+        "     expectTrue(coalesce((nazione == 'IT'), false()), false, 'INVALID_COUNTRY', null, 'INVALID_COUNTRY'),",
+        "     expectTrue(coalesce((regexMatch(coalesce(ibanIT, ''), '^IT[0-9]{2}[A-Z][0-9]{10}[A-Z0-9]{12}$')), false()), false, 'INVALID_IBAN', null, 'INVALID_IBAN'),",
+        "     expectTrue(coalesce((importoCents > 0 && length(toString(importoCents)) <= 15), false()), false, 'INVALID_AMOUNT', null, 'INVALID_AMOUNT'),",
+        "     expectTrue(coalesce(numeroOnboarding, -1) >= 0 && numeroOnboarding <= 1, false, 'AMBIGUOUS_ONBOARDING', null, 'AMBIGUOUS_ONBOARDING'),",
+        "     expectTrue(coalesce(",
+        "    iif(",
+        "        coalesce(dittaIndividuale, false()),",
+        "        (",
+        "            regexMatch(codiceFiscaleBeneficiario, '^[A-Z0-9]{16}$')",
+        "            &&",
+        "            upper(trim(coalesce(fiscalCode, ''))) == codiceFiscaleBeneficiario",
+        "            &&",
+        "            (",
+        "                trim(coalesce(vatNumber, '')) == ''",
+        "                ||",
+        "                upper(trim(coalesce(vatNumber, ''))) == codiceFiscaleBeneficiario",
+        "                ||",
+        "                trim(coalesce(vatNumber, '')) == pivaBeneficiario",
+        "            )",
+        "        ),",
+        "        (",
+        "            trim(coalesce(vatNumber, '')) == ''",
+        "            ||",
+        "            trim(coalesce(vatNumber, '')) == pivaBeneficiario",
+        "        )",
+        "    ),",
+        "    false()",
+        "), false, 'VAT_NUMBER_MISMATCH', null, 'VAT_NUMBER_MISMATCH'),",
+        "     expectTrue(coalesce((regexMatch(coalesce(rewardBatchId, ''), '^[0-9A-Fa-f-]{36}$')), false()), false, 'INVALID_BATCH_ID', null, 'INVALID_BATCH_ID'),",
+        "     expectTrue(coalesce((progressivo >= 1 && progressivo <= 900), false()), false, 'INVALID_PROGRESSIVE', null, 'INVALID_PROGRESSIVE'),",
+        "     expectTrue(coalesce((regexMatch(coalesce($numeroScarico, ''), '^[0-9]{1,7}$') && toInteger($numeroScarico) > 0), false()), false, 'INVALID_DISCHARGE_NUMBER', null, 'INVALID_DISCHARGE_NUMBER'),",
+        "     expectTrue(coalesce((regexMatch(coalesce($dataScarico, ''), '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && !isNull(toDate($dataScarico, 'yyyy-MM-dd')) && toString(toDate($dataScarico, 'yyyy-MM-dd'), 'yyyy-MM-dd') == $dataScarico), false()), false, 'INVALID_DISCHARGE_DATE', null, 'INVALID_DISCHARGE_DATE'),",
+        "     expectUnique(rewardBatchId, false, 'DUPLICATE_REWARD_BATCH', null, 'DUPLICATE_REWARD_BATCH'),",
+        "     expectTrue(regexMatch(coalesce($initiativeId, ''), '^[0-9a-fA-F]{24}$') && initiativeId == $initiativeId, false, 'INVALID_INITIATIVE_ID'),",
+        "     expectTrue(regexMatch(coalesce($codiceIntervento, ''), '^[ -~]{1,15}$') && length(trim($codiceIntervento)) > 0, false, 'INVALID_INTERVENTION_CODE'),",
+        "     expectTrue(regexMatch(coalesce($codiceFonteFinanziaria, ''), '^[A-Z0-9]{3}$'), false, 'INVALID_FUNDING_SOURCE'),",
+        "     expectTrue(regexMatch(coalesce($codiceGestionaleSpesa, ''), '^[0-9]{3}$'), false, 'INVALID_EXPENSE_CODE'),",
+        "     expectTrue(regexMatch(coalesce($tipoPagamento, ''), '^[0-9]{2}$'), false, 'INVALID_PAYMENT_TYPE'),",
+        "     expectTrue(regexMatch(coalesce($descrizioneCausale, ''), '^[ -~]{1,213}$') && length(trim($descrizioneCausale)) > 0, false, 'INVALID_PAYMENT_DESCRIPTION'),",
+        "     abort: true) ~> validaAnagrafiche",
+        "validaAnagrafiche derive(dettaglioE56 = concat(",
+        "    '1',",
+        "    rpad($numeroScarico, 7, ' '),",
+        "    toString(toDate($dataScarico, 'yyyy-MM-dd'), 'dd/MM/yyyy'),",
+        "    lpad(toString(progressivo), 7, '0'),",
+        "    rpad($codiceIntervento, 15, ' '),",
+        "    $codiceFonteFinanziaria,",
+        "    rpad('', 9, ' '),",
+        "    lpad(toString(importoCents), 15, '0'),",
+        "    '000000000000000',",
+        "    $tipoPagamento,",
+        "    rpad(pivaBeneficiario, 16, ' '),",
+        "    ' ',",
+        "    rpad('', 71, ' '),",
+        "    'E',",
+        "    $codiceGestionaleSpesa,",
+        "    'E56',",
+        "    rpad('', 60, ' '),",
+        "    rpad(denominazione, 60, ' '),",
+        "    rpad(via, 40, ' '),",
+        "    cap,",
+        "    rpad(comune, 31, ' '),",
+        "    provincia,",
+        "    'I',",
+        "    'I',",
+        "    ibanIT,",
+        "    rpad('', 7, ' '),",
+        "    rpad('', 48, ' '),",
+        "    rpad(concat(rewardBatchId, ' ', $descrizioneCausale), 250, ' '),",
+        "    rpad('', 207, ' ')",
+        ")) ~> generaDettaglioE56",
+        "generaDettaglioE56 derive(lunghezzaDettaglioE56 = length(dettaglioE56)) ~> calcolaLunghezzaE56",
+        "calcolaLunghezzaE56 assert(expectTrue(coalesce((lunghezzaDettaglioE56 == 918), false()), false, 'INVALID_E56_LENGTH', null, 'INVALID_E56_LENGTH'),",
+        "     expectTrue(coalesce((regexMatch(coalesce(dettaglioE56, ''), '^[ -~]{918}$')), false()), false, 'INVALID_E56_ASCII', null, 'INVALID_E56_ASCII'),",
+        "     abort: true) ~> validaDettaglioE56",
+        "validaDettaglioE56 derive(rigaConErrori = isError()) ~> rilevaErroriE56",
+        "rilevaErroriE56 aggregate(numeroPagamenti = count(),",
+        "          numeroPagamentiAttesiMin = min(numeroPagamentiAttesi),",
+        "          numeroPagamentiAttesiMax = max(numeroPagamentiAttesi),",
+        "          numeroLottiDistinti = countDistinct(rewardBatchId),",
+        "          totaleImportoCents = sum(importoCents),",
+        "          numeroDettagliValidi = countIf(lunghezzaDettaglioE56 == 918),",
+        "          numeroProgressiviDistinti = countDistinct(progressivo),",
+        "          progressivoMin = min(progressivo),",
+        "          progressivoMax = max(progressivo),",
+        "          numeroRigheConErrori = countIf(rigaConErrori),",
+        "          dettagliE56 = collect(dettaglioE56)) ~> aggregaDettagliE56",
+        "aggregaDettagliE56 derive(quadraturaValida = coalesce((",
+        "     numeroPagamenti >= 1 && numeroPagamenti <= 900 &&",
+        "     numeroPagamenti == numeroPagamentiAttesiMin &&",
+        "     numeroPagamenti == numeroPagamentiAttesiMax &&",
+        "     numeroPagamenti == numeroLottiDistinti &&",
+        "     numeroPagamenti == numeroDettagliValidi &&",
+        "     numeroPagamenti == numeroProgressiviDistinti &&",
+        "     progressivoMin == 1 && progressivoMax == numeroPagamenti &&",
+        "     numeroRigheConErrori == 0 &&",
+        "     totaleImportoCents > 0 &&",
+        "     size(dettagliE56) == numeroPagamenti), false())) ~> calcolaQuadraturaE56",
+        "calcolaQuadraturaE56 assert(expectTrue(coalesce((quadraturaValida), false()), false, 'INVALID_E56_QUADRATURE', null, 'INVALID_E56_QUADRATURE'),",
+        "     abort: true) ~> validaQuadraturaE56",
+        "validaQuadraturaE56 filter(quadraturaValida && !isError()) ~> consentiGenerazioneE56",
+        "consentiGenerazioneE56 derive(dettagliOrdinati = sort(dettagliE56, compare(substring(#item1, 19, 7), substring(#item2, 19, 7)))) ~> ordinaDettagliE56",
+        "ordinaDettagliE56 derive(payload = concat(",
+        "     '0INIZIO',",
+        "     toString(toDate($dataScarico, 'yyyy-MM-dd'), 'yyyyMMdd'),",
+        "     '3',",
+        "     lpad(toString(numeroPagamenti), 10, '0'),",
+        "     'P',",
+        "     rpad('', 10, ' '),",
+        "     reduce(dettagliOrdinati, '', concat(#acc, char(13), char(10), #item), #result),",
+        "     char(13), char(10),",
+        "     '3FINE  ',",
+        "     toString(toDate($dataScarico, 'yyyy-MM-dd'), 'yyyyMMdd'))) ~> valorizzaDataScarico",
+        "valorizzaDataScarico assert(expectTrue(coalesce((length(payload) == 37 + numeroPagamenti * 918 + 15 + (numeroPagamenti + 1) * 2), false()), false, 'INVALID_PAYLOAD_LENGTH', null, 'INVALID_PAYLOAD_LENGTH'),",
+        "     abort: true) ~> validaPayloadE56",
+        "validaPayloadE56 filter(!isError()) ~> consentiScritturaE56",
+        "consentiScritturaE56 select(mapColumn(",
+        "          payload",
+        "     ),",
+        "     skipDuplicateMapInputs: true,",
+        "     skipDuplicateMapOutputs: true) ~> selezionaPayloadE56",
+        "selezionaPayloadE56 derive(payload = concat(payload, char(13))) ~> completaTerminatoreE56",
+        "completaTerminatoreE56 sink(allowSchemaDrift: true,",
+        "     validateSchema: false,",
+        "     partitionFileNames:[(concat(",
+        "    'E56_',",
+        "    replace($dataScarico, '-', ''),",
+        "    '_',",
+        "    lpad($numeroScarico, 7, '0'),",
+        "    '.txt'",
+        "))],",
+        "     skipDuplicateMapInputs: true,",
+        "     skipDuplicateMapOutputs: true,",
+        "     saveOrder: 1,",
+        "     mapColumn(",
+        "          payload",
+        "     ),",
+        "     partitionBy('hash', 1)) ~> sinkTxtE56"
+      ]
+    }
+  }
+}
+

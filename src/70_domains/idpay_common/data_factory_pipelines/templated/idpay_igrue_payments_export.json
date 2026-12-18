@@ -1,0 +1,547 @@
+{
+  "name": "idpay_igrue_payments_export",
+  "properties": {
+    "description": "Generate IGRUE E56 payment files (max 900 batches per file) from APPROVED reward batches, upload to Blob Storage, persist refund_exports and transition batches to PENDING_REFUND.",
+    "activities": [
+      {
+        "name": "setDataScarico",
+        "type": "SetVariable",
+        "dependsOn": [],
+        "policy": {
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "variableName": "dataScarico",
+          "value": {
+            "value": "@convertFromUtc(utcNow(), 'W. Europe Standard Time', 'yyyy-MM-dd')",
+            "type": "Expression"
+          }
+        }
+      },
+      {
+        "name": "validaParametriIniziativa",
+        "type": "IfCondition",
+        "dependsOn": [],
+        "userProperties": [],
+        "typeProperties": {
+          "expression": {
+            "value": "@and(and(equals(length(coalesce(pipeline().parameters.initiativeId,'')),24),and(greater(length(trim(coalesce(pipeline().parameters.codiceIntervento,''))),0),lessOrEquals(length(coalesce(pipeline().parameters.codiceIntervento,'')),15))),and(and(equals(length(coalesce(pipeline().parameters.codiceFonteFinanziaria,'')),3),equals(length(coalesce(pipeline().parameters.codiceGestionaleSpesa,'')),3)),and(equals(length(coalesce(pipeline().parameters.tipoPagamento,'')),2),and(greater(length(trim(coalesce(pipeline().parameters.descrizioneCausale,''))),0),lessOrEquals(length(coalesce(pipeline().parameters.descrizioneCausale,'')),213)))))",
+            "type": "Expression"
+          },
+          "ifFalseActivities": [
+            {
+              "name": "failParametriIniziativa",
+              "type": "Fail",
+              "dependsOn": [],
+              "userProperties": [],
+              "typeProperties": {
+                "message": "Parametri iniziativa E56 mancanti o di lunghezza non valida.",
+                "errorCode": "E56_INVALID_INITIATIVE_PARAMETERS"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "getSelfcareApiKey",
+        "type": "WebActivity",
+        "dependsOn": [
+          {
+            "activity": "setDataScarico",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "validaParametriIniziativa",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:10:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": true,
+          "secureInput": true
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "method": "GET",
+          "url": "${kv_url}secrets/selfcare-merchant-api-key?api-version=7.5",
+          "connectVia": {
+            "referenceName": "AutoResolveIntegrationRuntime",
+            "type": "IntegrationRuntimeReference"
+          },
+          "authentication": {
+            "type": "MSI",
+            "resource": "https://vault.azure.net"
+          }
+        }
+      },
+      {
+        "name": "getApimSubKey",
+        "type": "WebActivity",
+        "dependsOn": [
+          {
+            "activity": "setDataScarico",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "validaParametriIniziativa",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:10:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": true,
+          "secureInput": true
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "method": "GET",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "url": "${kv_url}secrets/idpay-df-subscription-key?api-version=7.5",
+          "connectVia": {
+            "referenceName": "AutoResolveIntegrationRuntime",
+            "type": "IntegrationRuntimeReference"
+          },
+          "authentication": {
+            "type": "MSI",
+            "resource": "https://vault.azure.net"
+          }
+        }
+      },
+      {
+        "name": "prepareRefundExports",
+        "type": "WebActivity",
+        "dependsOn": [
+          {
+            "activity": "getSelfcareApiKey",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "getApimSubKey",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:10:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": true,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "method": "POST",
+          "headers": {
+            "Ocp-Apim-Subscription-Key": {
+              "value": "@activity('getApimSubKey').output.value",
+              "type": "Expression"
+            },
+            "Content-Type": "application/json"
+          },
+          "url": {
+            "value": "@concat('${data_factory_api_base_url}/internal/initiatives/', pipeline().parameters.initiativeId, '/refund-exports/prepare')",
+            "type": "Expression"
+          },
+          "connectVia": {
+            "referenceName": "AutoResolveIntegrationRuntime",
+            "type": "IntegrationRuntimeReference"
+          },
+          "body": {
+            "maxRowsPerFile": 900
+          }
+        }
+      },
+      {
+        "name": "ForEachMerchant",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "prepareRefundExports",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "userProperties": [],
+        "typeProperties": {
+          "items": {
+            "value": "@coalesce(activity('prepareRefundExports').output?.distinctMerchants, json('[]'))",
+            "type": "Expression"
+          },
+          "isSequential": false,
+          "batchCount": 10,
+          "activities": [
+            {
+              "name": "getSelfcareInstitution",
+              "type": "WebActivity",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:10:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": true,
+                "secureInput": true
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "method": "GET",
+                "headers": {
+                  "Ocp-Apim-Subscription-Key": {
+                    "value": "@activity('getSelfcareApiKey').output.value",
+                    "type": "Expression"
+                  },
+                  "Accept": "application/json"
+                },
+                "url": {
+                  "value": "@concat('${selfcare_base_url}/external/v2/institutions?taxCode=', uriComponent(item().fiscalCode))",
+                  "type": "Expression"
+                },
+                "connectVia": {
+                  "referenceName": "AutoResolveIntegrationRuntime",
+                  "type": "IntegrationRuntimeReference"
+                }
+              }
+            },
+            {
+              "name": "validateInstitution",
+              "type": "IfCondition",
+              "dependsOn": [
+                {
+                  "activity": "getSelfcareInstitution",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "userProperties": [],
+              "typeProperties": {
+                "expression": {
+                  "value": "@equals(length(activity('getSelfcareInstitution').output.institutions), 1)",
+                  "type": "Expression"
+                },
+                "ifFalseActivities": [
+                  {
+                    "name": "failInvalidInstitution",
+                    "type": "Fail",
+                    "dependsOn": [],
+                    "userProperties": [],
+                    "typeProperties": {
+                      "message": "SelfCare returned zero or multiple institutions",
+                      "errorCode": "SELFCARE_INVALID_INSTITUTION"
+                    }
+                  }
+                ],
+                "ifTrueActivities": [
+                  {
+                    "name": "filterIdpayOnboarding",
+                    "type": "Filter",
+                    "dependsOn": [],
+                    "userProperties": [],
+                    "typeProperties": {
+                      "items": {
+                        "value": "@if(contains(activity('getSelfcareInstitution').output.institutions[0], 'onboarding'), coalesce(activity('getSelfcareInstitution').output.institutions[0].onboarding, json('[]')), json('[]'))",
+                        "type": "Expression"
+                      },
+                      "condition": {
+                        "value": "@and(equals(item().productId,'BOSS-idpay-merchant'), equals(item().status,'ACTIVE'))",
+                        "type": "Expression"
+                      }
+                    }
+                  },
+                  {
+                    "name": "appendMerchantAnagrafica",
+                    "type": "AppendVariable",
+                    "dependsOn": [
+                      {
+                        "activity": "filterIdpayOnboarding",
+                        "dependencyConditions": [
+                          "Succeeded"
+                        ]
+                      }
+                    ],
+                    "userProperties": [
+                      {
+                        "name": "numeroOnboardingAttivi",
+                        "value": "@string(length(activity('filterIdpayOnboarding').output.Value))"
+                      }
+                    ],
+                    "typeProperties": {
+                      "variableName": "merchantAnagrafiche",
+                      "value": {
+                        "value": "@string(createArray(item().merchantId, coalesce(item()?.fiscalCode, ''), coalesce(item()?.vatNumber, ''), coalesce(activity('getSelfcareInstitution').output.institutions[0]?.taxCode, ''), coalesce(activity('getSelfcareInstitution').output.institutions[0]?.institutionType, ''), coalesce(activity('getSelfcareInstitution').output.institutions[0]?.legalForm, ''), coalesce(activity('getSelfcareInstitution').output.institutions[0]?.description, ''), coalesce(activity('getSelfcareInstitution').output.institutions[0]?.address, ''), coalesce(activity('getSelfcareInstitution').output.institutions[0]?.zipCode, ''), coalesce(activity('getSelfcareInstitution').output.institutions[0]?.city, ''), coalesce(activity('getSelfcareInstitution').output.institutions[0]?.county, ''), coalesce(activity('getSelfcareInstitution').output.institutions[0]?.country, ''), string(length(activity('filterIdpayOnboarding').output.Value)), if(equals(length(activity('filterIdpayOnboarding').output.Value), 1), coalesce(activity('filterIdpayOnboarding').output.Value[0]?.billing?.vatNumber, ''), '')))",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "ForEachChunk",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "ForEachMerchant",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "userProperties": [],
+        "typeProperties": {
+          "items": {
+            "value": "@coalesce(activity('prepareRefundExports').output?.chunks, json('[]'))",
+            "type": "Expression"
+          },
+          "isSequential": true,
+          "activities": [
+            {
+              "name": "ScriviTxt",
+              "type": "ExecuteDataFlow",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": true,
+                "secureInput": true
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "dataflow": {
+                  "referenceName": "df_write_igrue_e56",
+                  "type": "DataFlowReference",
+                  "parameters": {
+                    "dataScarico": {
+                      "value": "'@{variables('dataScarico')}'",
+                      "type": "Expression"
+                    },
+                    "numeroScarico": {
+                      "value": "'@{string(item().numeroScarico)}'",
+                      "type": "Expression"
+                    },
+                    "merchantAnagrafiche": {
+                      "value": "'@{base64(string(variables('merchantAnagrafiche')))}'",
+                      "type": "Expression"
+                    },
+                    "initiativeId": {
+                      "value": "'@{pipeline().parameters.initiativeId}'",
+                      "type": "Expression"
+                    },
+                    "codiceIntervento": {
+                      "value": "'@{pipeline().parameters.codiceIntervento}'",
+                      "type": "Expression"
+                    },
+                    "codiceFonteFinanziaria": {
+                      "value": "'@{pipeline().parameters.codiceFonteFinanziaria}'",
+                      "type": "Expression"
+                    },
+                    "codiceGestionaleSpesa": {
+                      "value": "'@{pipeline().parameters.codiceGestionaleSpesa}'",
+                      "type": "Expression"
+                    },
+                    "tipoPagamento": {
+                      "value": "'@{pipeline().parameters.tipoPagamento}'",
+                      "type": "Expression"
+                    },
+                    "descrizioneCausale": {
+                      "value": "'@{pipeline().parameters.descrizioneCausale}'",
+                      "type": "Expression"
+                    },
+                    "lottiChunkBase64": {
+                      "value": "'@{base64(string(item().batches))}'",
+                      "type": "Expression"
+                    }
+                  },
+                  "datasetParameters": {
+                    "sinkTxtE56": {
+                      "initiativeId": {
+                        "value": "@pipeline().parameters.initiativeId",
+                        "type": "Expression"
+                      },
+                      "exportId": {
+                        "value": "@item().exportId",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                },
+                "compute": {
+                  "coreCount": 8,
+                  "computeType": "General"
+                },
+                "traceLevel": "Fine"
+              }
+            },
+            {
+              "name": "getMetadataE56",
+              "type": "GetMetadata",
+              "dependsOn": [
+                {
+                  "activity": "ScriviTxt",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "dataset": {
+                  "referenceName": "ds_igrue_e56_refund_binary",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "fileName": "@concat('E56_', replace(variables('dataScarico'), '-', ''), '_', substring(concat('0000000', string(item().numeroScarico)), length(string(item().numeroScarico)), 7), '.txt')",
+                    "initiativeId": "@pipeline().parameters.initiativeId",
+                    "exportId": "@item().exportId"
+                  }
+                },
+                "fieldList": [
+                  "exists",
+                  "size"
+                ],
+                "storeSettings": {
+                  "type": "AzureBlobStorageReadSettings",
+                  "recursive": true,
+                  "enablePartitionDiscovery": false
+                },
+                "formatSettings": {
+                  "type": "BinaryReadSettings"
+                }
+              }
+            },
+            {
+              "name": "verificaEsitoE56",
+              "type": "IfCondition",
+              "dependsOn": [
+                {
+                  "activity": "getMetadataE56",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "userProperties": [],
+              "typeProperties": {
+                "expression": {
+                  "value": "@if(contains(coalesce(activity('ScriviTxt').output?.runStatus?.metrics, json('{}')), 'sinkTxtE56'), and(equals(coalesce(activity('ScriviTxt').output.runStatus.metrics.sinkTxtE56?.rowsWritten, 0), 1), if(activity('getMetadataE56').output.exists, greater(coalesce(activity('getMetadataE56').output?.size, 0), 0), false)), false)",
+                  "type": "Expression"
+                },
+                "ifFalseActivities": [
+                  {
+                    "name": "failEsitoE56",
+                    "type": "Fail",
+                    "dependsOn": [],
+                    "userProperties": [],
+                    "typeProperties": {
+                      "message": "Generazione E56 non valida: attesa una riga nel sink e un file esistente con dimensione maggiore di zero.",
+                      "errorCode": "E56_INVALID_EXPORT"
+                    }
+                  }
+                ],
+                "ifTrueActivities": [
+                  {
+                    "name": "completeRefundExport",
+                    "type": "WebActivity",
+                    "dependsOn": [],
+                    "policy": {
+                      "timeout": "0.00:10:00",
+                      "retry": 3,
+                      "retryIntervalInSeconds": 30,
+                      "secureOutput": false,
+                      "secureInput": false
+                    },
+                    "userProperties": [],
+                    "typeProperties": {
+                      "method": "POST",
+                      "headers": {
+                        "Ocp-Apim-Subscription-Key": {
+                          "value": "@activity('getApimSubKey').output.value",
+                          "type": "Expression"
+                        },
+                        "Content-Type": "application/json"
+                      },
+                      "url": {
+                        "value": "@concat('${data_factory_api_base_url}/internal/initiatives/', pipeline().parameters.initiativeId, '/refund-exports/complete')",
+                        "type": "Expression"
+                      },
+                      "connectVia": {
+                        "referenceName": "AutoResolveIntegrationRuntime",
+                        "type": "IntegrationRuntimeReference"
+                      },
+                      "body": {
+                        "value": "@json(concat('{\"exportId\":\"', item().exportId, '\",\"numeroScarico\":', string(item().numeroScarico), ',\"fileName\":\"', concat('E56_', replace(variables('dataScarico'), '-', ''), '_', substring(concat('0000000', string(item().numeroScarico)), length(string(item().numeroScarico)), 7), '.txt'), '\",\"blobPath\":\"', concat('initiative/', pipeline().parameters.initiativeId, '/refund-exports/', item().exportId, '/E56_', replace(variables('dataScarico'), '-', ''), '_', substring(concat('0000000', string(item().numeroScarico)), length(string(item().numeroScarico)), 7), '.txt'), '\",\"numberOfBatches\":', string(item().numberOfBatches), ',\"refundAmountCents\":', string(item().refundAmountCents), ',\"batchIds\":', string(item().batchIds), '}'))",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "concurrency": 1,
+    "parameters": {
+      "initiativeId": {
+        "type": "string"
+      },
+      "codiceIntervento": {
+        "type": "string"
+      },
+      "codiceFonteFinanziaria": {
+        "type": "string"
+      },
+      "codiceGestionaleSpesa": {
+        "type": "string"
+      },
+      "tipoPagamento": {
+        "type": "string"
+      },
+      "descrizioneCausale": {
+        "type": "string"
+      }
+    },
+    "variables": {
+      "dataScarico": {
+        "type": "String"
+      },
+      "merchantAnagrafiche": {
+        "type": "Array",
+        "defaultValue": []
+      }
+    },
+    "annotations": []
+  },
+  "type": "Microsoft.DataFactory/factories/pipelines"
+}
+

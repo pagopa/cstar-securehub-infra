@@ -332,3 +332,26 @@ variable "bonus_decoder_initiative_id" {
   type        = string
   description = "Initiative ID for BONUS_DECODER in RDB initiatives_config."
 }
+
+variable "igrue_export_initiatives" {
+  description = "List of initiatives configured for scheduled IGRUE E56 payment file export (defaults to weekly schedule)."
+  type = list(object({
+    key                      = string
+    initiative_id            = string
+    activated                = optional(bool, true)
+    frequency                = optional(string, "Week")
+    interval                 = optional(number, 1)
+    week_days                = optional(list(string), ["Monday"])
+    start_time               = optional(string, "2026-12-01T00:00:00Z")
+    hours                    = optional(list(number), [2])
+    minutes                  = optional(list(number), [0])
+    codice_intervento        = string
+    codice_fonte_finanziaria = string
+    codice_gestionale_spesa  = string
+    tipo_pagamento           = string
+    descrizione_causale      = string
+  }))
+  default = []
+}
+
+
