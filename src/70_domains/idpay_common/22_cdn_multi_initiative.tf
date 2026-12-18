@@ -8,7 +8,6 @@ module "cdn_multi_initiative" {
   tenant_id                  = data.azurerm_client_config.current.tenant_id
   enable_diagnostic_setting  = contains(["d", "u"], var.env_short) ? false : true
 
-  # CDN Profile
   profile = {
     name = "${local.project}-multi-initiative"
   }
@@ -127,10 +126,30 @@ module "cdn_multi_initiative" {
           ]
         }
 
-        # Redirect only /<bonus>/utente for initiatives not listed in local.multi_initiatives.
-        # Exclude bonusnotfound to prevent redirecting the fallback page to itself.
-        "RedirectUnknownUserBonus" = {
-          order             = 5
+        "RedirectRootAndBonusRoot" = {
+          order             = 3
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?((${local.multi_initiatives_regex})/?)?$"]
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound"
+          }]
+        }
+
+        # Preserve the utente fallback before the generic unknown-bonus redirect.
+        "RedirectUnknownBonusUtente" = {
+          order             = 4
           behavior_on_match = "Stop"
 
           conditions = [
@@ -142,7 +161,7 @@ module "cdn_multi_initiative" {
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?(${local.multi_initiatives_regex}|bonusnotfound)/utente/?$"]
+              match_values = ["^/?(${local.multi_initiatives_regex}|bonusnotfound|esercente)(/.*)?$"]
               negate       = true
             }
           ]
@@ -156,7 +175,90 @@ module "cdn_multi_initiative" {
           }]
         }
 
-        # Serve index.html for known initiative SPAs and bonusnotfound/utente.
+        # Redirect unknown initiative roots and all their remaining descendant paths.
+        # Preserve the fallback and the standalone esercente application.
+        "RedirectUnknownBonus" = {
+          order             = 5
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?[^/]+(/.*)?$"]
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?(${local.multi_initiatives_regex}|bonusnotfound|esercente)(/.*)?$"]
+              negate       = true
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound"
+          }]
+        }
+
+        "RewriteBonusNotFoundUtente" = {
+          order             = 6
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?bonusnotfound/utente/?$"]
+              negate       = false
+            }
+          ]
+
+          actions = [{
+            type                    = "rewrite"
+            source_pattern          = "/"
+            destination             = "/bonusnotfound/utente/index.html"
+            preserve_unmatched_path = false
+          }]
+        }
+
+        "RewriteBonusNotFoundSpaRouting" = {
+          order             = 8
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?bonusnotfound/assets(/.*)?$"]
+              negate       = true
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?bonusnotfound(/.*)?$"]
+              negate       = false
+            },
+            {
+              type         = "url_file_extension"
+              operator     = "LessThanOrEqual"
+              match_values = ["0"]
+              negate       = false
+            }
+          ]
+
+          actions = [{
+            type                    = "rewrite"
+            source_pattern          = "/"
+            destination             = "/bonusnotfound/index.html"
+            preserve_unmatched_path = false
+          }]
+        }
+
+        # Serve index.html for known initiative SPAs.
         # Assets and explicit file requests keep their original paths.
         "RewriteInitiativeSpaRouting" = {
           order             = 10
@@ -166,13 +268,13 @@ module "cdn_multi_initiative" {
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?((${local.multi_initiatives_regex})/(${local.multi_fe_regex})|bonusnotfound/utente)/assets(/.*)?$"]
+              match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})/assets(/.*)?$"]
               negate       = true
             },
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?((${local.multi_initiatives_regex})/(${local.multi_fe_regex})|bonusnotfound/utente)(/.*)?$"]
+              match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})(/.*)?$"]
               negate       = false
             },
             {
@@ -191,21 +293,111 @@ module "cdn_multi_initiative" {
           }]
         }
 
-        "RewriteEsercente" = {
+        "RedirectInvalidEsercentePath" = {
           order             = 20
           behavior_on_match = "Stop"
 
           conditions = [
             {
               type         = "url_path"
-              operator     = "BeginsWith"
-              match_values = ["^/esercente/assets/"]
+              operator     = "RegEx"
+              match_values = ["^/?[^/]+/esercente(/.*)?$"]
+              negate       = false
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound"
+          }]
+        }
+
+        "RewriteBonusNotFoundSubpaths" = {
+          order             = 7
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?bonusnotfound/[^/]+(/.*)?$"]
+              negate       = false
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?bonusnotfound/(utente|elenco-prodotti|lista-punti-vendita)$"]
+              negate       = true
+            },
+            {
+              type         = "url_file_extension"
+              operator     = "LessThanOrEqual"
+              match_values = ["0"]
+              negate       = false
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound"
+          }]
+        }
+
+        "RedirectUnknownBonusWildcard" = {
+          order             = 91
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?([^/]+)(/.*)+$"]
+              negate       = false
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?(${local.multi_initiatives_regex})(/.*)?$"]
+              negate       = false
+            },
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})(/.*)?$"]
+              negate       = true
+            }
+          ]
+
+          actions = [{
+            type          = "redirect"
+            redirect_type = "Found"
+            protocol      = "Https"
+            hostname      = ""
+            path          = "/bonusnotfound"
+          }]
+        }
+
+        "RewriteEsercente" = {
+          order             = 19
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?esercente/assets(/.*)?$"]
               negate       = true
             },
             {
               type         = "url_path"
-              operator     = "BeginsWith"
-              match_values = ["/esercente/"]
+              operator     = "RegEx"
+              match_values = ["^/?esercente(/.*)?$"]
               negate       = false
             },
             {
@@ -219,7 +411,7 @@ module "cdn_multi_initiative" {
 
           actions = [{
             type                    = "rewrite"
-            source_pattern          = "/esercente"
+            source_pattern          = "/"
             destination             = "/esercente/index.html"
             preserve_unmatched_path = false
           }]
