@@ -1,0 +1,538 @@
+{
+  "name": "idpay_igrue_payments_export",
+  "properties": {
+    "activities": [
+      {
+        "name": "setDataScarico",
+        "type": "SetVariable",
+        "dependsOn": [],
+        "policy": {
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "variableName": "dataScarico",
+          "value": {
+            "value": "@convertFromUtc(utcNow(), 'W. Europe Standard Time', 'yyyy-MM-dd')",
+            "type": "Expression"
+          }
+        }
+      },
+      {
+        "name": "setNumeroScarico",
+        "type": "SetVariable",
+        "dependsOn": [],
+        "policy": {
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "variableName": "numeroScarico",
+          "value": {
+            "value": "@string(pipeline().parameters.numeroScaricoInput)",
+            "type": "Expression"
+          }
+        }
+      },
+      {
+        "name": "getSelfcareApiKey",
+        "type": "WebActivity",
+        "dependsOn": [
+          {
+            "activity": "setDataScarico",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "validaParametriIniziativa",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:10:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": true,
+          "secureInput": true
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "method": "GET",
+          "url": "${kv_url}secrets/selfcare-merchant-api-key?api-version=7.5",
+          "connectVia": {
+            "referenceName": "AutoResolveIntegrationRuntime",
+            "type": "IntegrationRuntimeReference"
+          },
+          "authentication": {
+            "type": "MSI",
+            "resource": "https://vault.azure.net"
+          }
+        }
+      },
+      {
+        "name": "getMerchants",
+        "type": "Lookup",
+        "dependsOn": [
+          {
+            "activity": "getSelfcareApiKey",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.00:10:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": true,
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "source": {
+            "type": "AzureDataExplorerSource",
+            "query": {
+              "value": "@concat(\n    'let iniziativa = base64_decode_tostring(\"',\n    base64(pipeline().parameters.initiativeId),\n    '\");\nreward_batches\n| where initiativeId == iniziativa\n    and status == \"APPROVED\"\n| summarize numeroLotti = count() by merchantId\n| join kind=leftouter (\n    merchant\n    | project merchantId = _id,\n              fiscalCode,\n              vatNumber,\n              businessName\n) on merchantId\n| project merchantId,\n          fiscalCode,\n          vatNumber,\n          businessName,\n          numeroLotti\n| order by merchantId asc'\n)",
+              "type": "Expression"
+            },
+            "queryTimeout": "00:05:00",
+            "noTruncation": true
+          },
+          "dataset": {
+            "referenceName": "ds_igrue_adx_merchant",
+            "type": "DatasetReference"
+          },
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "ForEachMerchant",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "getMerchants",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "userProperties": [],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('getMerchants').output.value",
+            "type": "Expression"
+          },
+          "isSequential": true,
+          "activities": [
+            {
+              "name": "getSelfcareInstitution",
+              "type": "WebActivity",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:10:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": true,
+                "secureInput": true
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "method": "GET",
+                "headers": {
+                  "Ocp-Apim-Subscription-Key": {
+                    "value": "@activity('getSelfcareApiKey').output.value",
+                    "type": "Expression"
+                  },
+                  "Accept": "application/json"
+                },
+                "url": {
+                  "value": "@concat(\n    '${selfcare_base_url}/external/v2/institutions?taxCode=',\n    uriComponent(item().fiscalCode)\n)",
+                  "type": "Expression"
+                },
+                "connectVia": {
+                  "referenceName": "AutoResolveIntegrationRuntime",
+                  "type": "IntegrationRuntimeReference"
+                }
+              }
+            },
+            {
+              "name": "validateInstitution",
+              "type": "IfCondition",
+              "dependsOn": [
+                {
+                  "activity": "getSelfcareInstitution",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "userProperties": [],
+              "typeProperties": {
+                "expression": {
+                  "value": "@equals(\n    length(activity('getSelfcareInstitution').output.institutions),\n    1\n)",
+                  "type": "Expression"
+                },
+                "ifFalseActivities": [
+                  {
+                    "name": "failInvalidInstitution",
+                    "type": "Fail",
+                    "dependsOn": [],
+                    "userProperties": [],
+                    "typeProperties": {
+                      "message": "SelfCare returned zero or multiple institutions",
+                      "errorCode": "SELFCARE_INVALID_INSTITUTION"
+                    }
+                  }
+                ],
+                "ifTrueActivities": [
+                  {
+                    "name": "filterIdpayOnboarding",
+                    "type": "Filter",
+                    "dependsOn": [],
+                    "userProperties": [],
+                    "typeProperties": {
+                      "items": {
+                        "value": "@if(\n    contains(\n        activity('getSelfcareInstitution').output.institutions[0],\n        'onboarding'\n    ),\n    coalesce(\n        activity('getSelfcareInstitution').output.institutions[0].onboarding,\n        json('[]')\n    ),\n    json('[]')\n)",
+                        "type": "Expression"
+                      },
+                      "condition": {
+                        "value": "@and(\n    equals(item().productId,'BOSS-idpay-merchant'),\n    equals(item().status,'ACTIVE')\n)",
+                        "type": "Expression"
+                      }
+                    }
+                  },
+                  {
+                    "name": "appendMerchantAnagrafica",
+                    "type": "AppendVariable",
+                    "dependsOn": [
+                      {
+                        "activity": "filterIdpayOnboarding",
+                        "dependencyConditions": [
+                          "Succeeded"
+                        ]
+                      }
+                    ],
+                    "userProperties": [
+                      {
+                        "name": "numeroOnboardingAttivi",
+                        "value": "@string(length(activity('filterIdpayOnboarding').output.Value))"
+                      }
+                    ],
+                    "typeProperties": {
+                      "variableName": "merchantAnagrafiche",
+                      "value": {
+                        "value": "@string(\n    createArray(\n        item().merchantId,\n        coalesce(item()?.fiscalCode, ''),\n        coalesce(item()?.vatNumber, ''),\n        coalesce(activity('getSelfcareInstitution').output.institutions[0]?.taxCode, ''),\n        coalesce(activity('getSelfcareInstitution').output.institutions[0]?.institutionType, ''),\n        coalesce(activity('getSelfcareInstitution').output.institutions[0]?.legalForm, ''),\n        coalesce(activity('getSelfcareInstitution').output.institutions[0]?.description, ''),\n        coalesce(activity('getSelfcareInstitution').output.institutions[0]?.address, ''),\n        coalesce(activity('getSelfcareInstitution').output.institutions[0]?.zipCode, ''),\n        coalesce(activity('getSelfcareInstitution').output.institutions[0]?.city, ''),\n        coalesce(activity('getSelfcareInstitution').output.institutions[0]?.county, ''),\n        coalesce(activity('getSelfcareInstitution').output.institutions[0]?.country, ''),\n        string(length(activity('filterIdpayOnboarding').output.Value)),\n        if(\n            equals(\n                length(activity('filterIdpayOnboarding').output.Value),\n                1\n            ),\n            coalesce(\n                activity('filterIdpayOnboarding').output.Value[0]?.billing?.vatNumber,\n                ''\n            ),\n            ''\n        )\n    )\n)",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "verificaPresenzaLotti",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "ForEachMerchant",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "userProperties": [],
+        "typeProperties": {
+          "expression": {
+            "value": "@greater(int(activity('getMerchants').output.count), 0)",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "name": "ScriviTxt",
+              "type": "ExecuteDataFlow",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": true,
+                "secureInput": true
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "dataflow": {
+                  "referenceName": "df_write_igrue_e56",
+                  "type": "DataFlowReference",
+                  "parameters": {
+                    "dataScarico": {
+                      "value": "'@{variables('dataScarico')}'",
+                      "type": "Expression"
+                    },
+                    "numeroScarico": {
+                      "value": "'@{variables('numeroScarico')}'",
+                      "type": "Expression"
+                    },
+                    "merchantAnagrafiche": {
+                      "value": "'@{base64(string(variables('merchantAnagrafiche')))}'",
+                      "type": "Expression"
+                    },
+                    "initiativeId": {
+                      "value": "'@{pipeline().parameters.initiativeId}'",
+                      "type": "Expression"
+                    },
+                    "codiceIntervento": {
+                      "value": "'@{pipeline().parameters.codiceIntervento}'",
+                      "type": "Expression"
+                    },
+                    "codiceFonteFinanziaria": {
+                      "value": "'@{pipeline().parameters.codiceFonteFinanziaria}'",
+                      "type": "Expression"
+                    },
+                    "codiceGestionaleSpesa": {
+                      "value": "'@{pipeline().parameters.codiceGestionaleSpesa}'",
+                      "type": "Expression"
+                    },
+                    "tipoPagamento": {
+                      "value": "'@{pipeline().parameters.tipoPagamento}'",
+                      "type": "Expression"
+                    },
+                    "descrizioneCausale": {
+                      "value": "'@{pipeline().parameters.descrizioneCausale}'",
+                      "type": "Expression"
+                    },
+                    "queryLottiBase64": {
+                      "value": "'@{base64(concat(\n    'let iniziativa = base64_decode_tostring(\"',\n    base64(pipeline().parameters.initiativeId),\n    '\");\nlet lotti = materialize(\n    reward_batches\n    | where initiativeId == iniziativa and status == \"APPROVED\"\n    | project initiativeId, rewardBatchId = _id, merchantId, deliveryAmountCents\n    | join kind=leftouter (\n        reward_transactions\n        | where initiativeId == iniziativa\n            and rewardBatchTrxStatus in (\"TO_CHECK\", \"CONSULTABLE\", \"APPROVED\")\n        | summarize totaleTrxCents = sum(accruedRewardCents) by initiativeId, rewardBatchId\n    ) on initiativeId, rewardBatchId\n    | extend importoCents = coalesce(deliveryAmountCents, totaleTrxCents)\n    | where importoCents > 0\n    | project initiativeId, rewardBatchId, merchantId, importoCents\n);\nlet numeroPagamentiAttesi = toscalar(lotti | count);\nlotti\n| join kind=leftouter (\n    merchant\n    | project merchantId = _id,\n              fiscalCode = trim(@\"\\s+\", tostring(fiscalCode)),\n              vatNumber = trim(@\"\\s+\", tostring(vatNumber)),\n              businessName = trim(@\"\\s+\", tostring(businessName)),\n              ibanIT = toupper(replace_string(tostring(iban), \" \", \"\"))\n) on merchantId\n| sort by rewardBatchId asc\n| serialize progressivo = row_number()\n| project initiativeId, rewardBatchId, merchantId, fiscalCode, vatNumber, businessName, ibanIT, importoCents, progressivo, numeroPagamentiAttesi'\n))}'",
+                      "type": "Expression"
+                    }
+                  },
+                  "datasetParameters": {
+                    "sinkTxtE56": {
+                      "initiativeId": {
+                        "value": "@pipeline().parameters.initiativeId",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                },
+                "compute": {
+                  "coreCount": 8,
+                  "computeType": "General"
+                },
+                "traceLevel": "Fine"
+              }
+            },
+            {
+              "name": "getMetadataE56",
+              "type": "GetMetadata",
+              "dependsOn": [
+                {
+                  "activity": "ScriviTxt",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "dataset": {
+                  "referenceName": "ds_igrue_e56_refund_binary",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "fileName": "@concat(     'E56_',     replace(variables('dataScarico'), '-', ''),     '_',     substring(         concat('0000000', variables('numeroScarico')),         length(variables('numeroScarico')),         7     ),     '.txt' )",
+                    "initiativeId": "@pipeline().parameters.initiativeId"
+                  }
+                },
+                "fieldList": [
+                  "exists",
+                  "size"
+                ],
+                "storeSettings": {
+                  "type": "AzureBlobStorageReadSettings",
+                  "recursive": true,
+                  "enablePartitionDiscovery": false
+                },
+                "formatSettings": {
+                  "type": "BinaryReadSettings"
+                }
+              }
+            },
+            {
+              "name": "setEsitoGenerazioneE56",
+              "type": "SetVariable",
+              "dependsOn": [
+                {
+                  "activity": "getMetadataE56",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "secureOutput": true,
+                "secureInput": true
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "variableName": "esitoGenerazioneE56",
+                "value": {
+                  "value": "@if(\n    contains(coalesce(activity('ScriviTxt').output?.runStatus?.metrics, json('{}')), 'sinkTxtE56'),\n    and(\n        equals(coalesce(activity('ScriviTxt').output.runStatus.metrics.sinkTxtE56?.rowsWritten, 0), 1),\n        if(\n            activity('getMetadataE56').output.exists,\n            greater(coalesce(activity('getMetadataE56').output?.size, 0), 0),\n            false\n        )\n    ),\n    false\n)",
+                  "type": "Expression"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "verificaEsitoE56",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "verificaPresenzaLotti",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "userProperties": [],
+        "typeProperties": {
+          "expression": {
+            "value": "@or(equals(int(activity('getMerchants').output.count), 0), variables('esitoGenerazioneE56'))",
+            "type": "Expression"
+          },
+          "ifFalseActivities": [
+            {
+              "name": "failEsitoE56",
+              "type": "Fail",
+              "dependsOn": [],
+              "userProperties": [],
+              "typeProperties": {
+                "message": "Generazione E56 non valida: attesa una riga nel sink e un file esistente con dimensione maggiore di zero.",
+                "errorCode": "E56_INVALID_EXPORT"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "validaNumeroScarico",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "setNumeroScarico",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "userProperties": [],
+        "typeProperties": {
+          "expression": {
+            "value": "@and(\n    greaterOrEquals(pipeline().parameters.numeroScaricoInput, 1),\n    lessOrEquals(pipeline().parameters.numeroScaricoInput, 9999999)\n)",
+            "type": "Expression"
+          },
+          "ifFalseActivities": [
+            {
+              "name": "failNumeroScarico",
+              "type": "Fail",
+              "dependsOn": [],
+              "userProperties": [],
+              "typeProperties": {
+                "message": "Il numero scarico deve essere compreso tra 1 e 9999999.",
+                "errorCode": "E56_INVALID_DISCHARGE_NUMBER"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "validaParametriIniziativa",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "validaNumeroScarico",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "userProperties": [],
+        "typeProperties": {
+          "expression": {
+            "value": "@and(and(equals(length(coalesce(pipeline().parameters.initiativeId,'')),24),and(greater(length(trim(coalesce(pipeline().parameters.codiceIntervento,''))),0),lessOrEquals(length(coalesce(pipeline().parameters.codiceIntervento,'')),15))),and(and(equals(length(coalesce(pipeline().parameters.codiceFonteFinanziaria,'')),3),equals(length(coalesce(pipeline().parameters.codiceGestionaleSpesa,'')),3)),and(equals(length(coalesce(pipeline().parameters.tipoPagamento,'')),2),and(greater(length(trim(coalesce(pipeline().parameters.descrizioneCausale,''))),0),lessOrEquals(length(coalesce(pipeline().parameters.descrizioneCausale,'')),213)))))",
+            "type": "Expression"
+          },
+          "ifFalseActivities": [
+            {
+              "name": "failParametriIniziativa",
+              "type": "Fail",
+              "dependsOn": [],
+              "userProperties": [],
+              "typeProperties": {
+                "message": "Parametri iniziativa E56 mancanti o di lunghezza non valida.",
+                "errorCode": "E56_INVALID_INITIATIVE_PARAMETERS"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "concurrency": 1,
+    "parameters": {
+      "numeroScaricoInput": {
+        "type": "int"
+      },
+      "initiativeId": {
+        "type": "string"
+      },
+      "codiceIntervento": {
+        "type": "string"
+      },
+      "codiceFonteFinanziaria": {
+        "type": "string"
+      },
+      "codiceGestionaleSpesa": {
+        "type": "string"
+      },
+      "tipoPagamento": {
+        "type": "string"
+      },
+      "descrizioneCausale": {
+        "type": "string"
+      }
+    },
+    "variables": {
+      "dataScarico": {
+        "type": "String"
+      },
+      "numeroScarico": {
+        "type": "String"
+      },
+      "merchantAnagrafiche": {
+        "type": "Array",
+        "defaultValue": []
+      },
+      "esitoGenerazioneE56": {
+        "type": "Boolean",
+        "defaultValue": false
+      }
+    },
+    "annotations": []
+  },
+  "type": "Microsoft.DataFactory/factories/pipelines"
+}

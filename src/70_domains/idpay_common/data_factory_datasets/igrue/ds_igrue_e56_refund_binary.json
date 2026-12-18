@@ -1,0 +1,34 @@
+{
+  "name": "ds_igrue_e56_refund_binary",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "idpay-report-trx-blob-storage-ls",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "fileName": {
+        "type": "string"
+      },
+      "initiativeId": {
+        "type": "string"
+      }
+    },
+    "annotations": [],
+    "type": "Binary",
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobStorageLocation",
+        "fileName": {
+          "value": "@dataset().fileName",
+          "type": "Expression"
+        },
+        "folderPath": {
+          "value": "@concat('igrue/', dataset().initiativeId, '/test')",
+          "type": "Expression"
+        },
+        "container": "refund"
+      }
+    }
+  },
+  "type": "Microsoft.DataFactory/factories/datasets"
+}
