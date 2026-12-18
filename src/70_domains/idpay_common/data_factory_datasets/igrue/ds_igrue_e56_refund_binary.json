@@ -11,6 +11,9 @@
       },
       "initiativeId": {
         "type": "string"
+      },
+      "exportId": {
+        "type": "string"
       }
     },
     "annotations": [],
@@ -23,7 +26,7 @@
           "type": "Expression"
         },
         "folderPath": {
-          "value": "@concat('initiative/', dataset().initiativeId, '/igrue')",
+          "value": "@concat('initiative/', dataset().initiativeId, '/refund-exports/', dataset().exportId)",
           "type": "Expression"
         },
         "container": "refund"
