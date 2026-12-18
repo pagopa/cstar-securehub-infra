@@ -8,7 +8,6 @@ module "cdn_multi_initiative" {
   tenant_id                  = data.azurerm_client_config.current.tenant_id
   enable_diagnostic_setting  = contains(["d", "u"], var.env_short) ? false : true
 
-  # CDN Profile
   profile = {
     name = "${local.project}-multi-initiative"
   }
@@ -205,7 +204,27 @@ module "cdn_multi_initiative" {
           }]
         }
 
-        # Serve the fallback SPA without changing asset or explicit file paths.
+        "RewriteBonusNotFoundUtente" = {
+          order             = 6
+          behavior_on_match = "Stop"
+
+          conditions = [
+            {
+              type         = "url_path"
+              operator     = "RegEx"
+              match_values = ["^/?bonusnotfound/utente/?$"]
+              negate       = false
+            }
+          ]
+
+          actions = [{
+            type                    = "rewrite"
+            source_pattern          = "/"
+            destination             = "/bonusnotfound/utente/index.html"
+            preserve_unmatched_path = false
+          }]
+        }
+
         "RewriteBonusNotFoundSpaRouting" = {
           order             = 8
           behavior_on_match = "Stop"
@@ -296,7 +315,6 @@ module "cdn_multi_initiative" {
           }]
         }
 
-        # Rewrite bonusnotfound/<any> a meno dei path esplicitamente permessi
         "RewriteBonusNotFoundSubpaths" = {
           order             = 7
           behavior_on_match = "Stop"
@@ -305,14 +323,12 @@ module "cdn_multi_initiative" {
             {
               type     = "url_path"
               operator = "RegEx"
-              # Match su bonusnotfound/<qualunque-segmento> e sotto-path.
               match_values = ["^/?bonusnotfound/[^/]+(/.*)?$"]
               negate       = false
             },
             {
               type     = "url_path"
               operator = "RegEx"
-              # Esclude i tre path esplicitamente consentiti (solo path esatto).
               match_values = ["^/?bonusnotfound/(utente|elenco-prodotti|lista-punti-vendita)$"]
               negate       = true
             },
@@ -333,7 +349,6 @@ module "cdn_multi_initiative" {
           }]
         }
 
-        # Redirect qualsiasi /<nomebonus>/** diverso dagli SPA principali a /bonusnotfound
         "RedirectUnknownBonusWildcard" = {
           order             = 91
           behavior_on_match = "Stop"
@@ -342,21 +357,18 @@ module "cdn_multi_initiative" {
             {
               type     = "url_path"
               operator = "RegEx"
-              # Matche path multipli: /<something>/<more>/<stuff>
               match_values = ["^/?([^/]+)(/.*)+$"]
               negate       = false
             },
             {
               type     = "url_path"
               operator = "RegEx"
-              # Applica il redirect solo ai path sotto iniziative note.
               match_values = ["^/?(${local.multi_initiatives_regex})(/.*)?$"]
               negate       = false
             },
             {
               type     = "url_path"
               operator = "RegEx"
-              # Esclude i percorsi SPA validi (/iniziativa/<frontend>/...).
               match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})(/.*)?$"]
               negate       = true
             }
