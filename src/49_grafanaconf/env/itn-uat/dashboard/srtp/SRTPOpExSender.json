@@ -52,7 +52,7 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "### [Activator](/d/srtp-operational-excellence?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Activator](/d/cosmos-activator?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Consumer](/d/srtp-opex-consumer?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; **▸ Sender** &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Sender](/d/cosmos-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Security & Authentication](/d/srtp-opex-security?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Webform](/d/srtp-opex-webform?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Service Registry](/d/srtp-opex-registry?from=now-7d&to=now)",
+        "content": "### [Activator](/d/srtp-operational-excellence?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Activator](/d/cosmos-activator?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Consumer](/d/srtp-opex-consumer?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; **▸ Sender** &nbsp;&nbsp;|&nbsp;&nbsp; [Cosmos Sender](/d/cosmos-sender?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Security & Authentication](/d/srtp-opex-security?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [Webform](/d/srtp-opex-webform?from=now-7d&to=now) &nbsp;&nbsp;|&nbsp;&nbsp; [API Esposte](/d/srtp-opex-api?from=now-7d&to=now)",
         "mode": "markdown"
       },
       "pluginVersion": "12.4.13",
@@ -531,6 +531,73 @@
           },
           "fieldConfig": {
             "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "footer": {
+                  "reducers": []
+                },
+                "inspect": false
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "text",
+                    "value": 0
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 24,
+            "x": 0,
+            "y": 157
+          },
+          "id": 2217,
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true
+          },
+          "pluginVersion": "12.4.13",
+          "targets": [
+            {
+              "azureLogAnalytics": {
+                "dashboardTime": true,
+                "mode": "raw",
+                "query": "let Paid =\nAppTraces\n| where AppRoleName == \"rtp-sender\"\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Successfully updated paid RTP with\"\n| extend isDifferentPsp = Message contains \"different psp scenario\"\n| extend resourceId = tostring(Properties.resource_id),\n         pspBic = tostring(Properties[\"debtor_service_provider\"])\n| summarize paidTotal = dcountif(resourceId, isnotempty(resourceId)),\n            paidOtherCount = dcountif(resourceId, isDifferentPsp and isnotempty(resourceId)),\n            distinctPsp = dcountif(pspBic, isDifferentPsp and isnotempty(pspBic)),\n            pspList = strcat_array(make_set_if(pspBic, isDifferentPsp and isnotempty(pspBic)), \", \")\n| extend key = 1;\n\nlet Sent =\nAppTraces\n| where AppRoleName == \"rtp-sender\"\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Rtp sent successfully with id:\"\n| summarize sentCount = count()\n| extend key = 1;\n\nSent\n| join kind=fullouter Paid on key\n| extend sentCount = coalesce(sentCount, 0),\n         paidTotal = coalesce(paidTotal, 0),\n         paidOtherCount = coalesce(paidOtherCount, 0),\n         distinctPsp = coalesce(distinctPsp, 0),\n         pspList = coalesce(pspList, \"\")\n| extend paidOtherPercentage = iff(paidTotal > 0, round(100.0 * todouble(paidOtherCount) / todouble(paidTotal), 2), 0.0)\n| project [\"RTP inviati\"] = sentCount,\n          [\"RTP pagati (totale)\"] = paidTotal,\n          [\"RTP pagati con PSP diverso\"] = paidOtherCount,\n          [\"PSP distinti\"] = distinctPsp,\n          [\"PSP coinvolti\"] = pspList,\n          [\"% sul totale pagati\"] = paidOtherPercentage",
+                "resources": [
+                  "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
+                ],
+                "resultFormat": "table",
+                "timeColumn": "TimeGenerated"
+              },
+              "datasource": {
+                "type": "grafana-azure-monitor-datasource",
+                "uid": "azure-monitor-oob"
+              },
+              "queryType": "Azure Log Analytics",
+              "refId": "A",
+              "subscription": "$subscription"
+            }
+          ],
+          "title": "RTP pagati tramite altro canale",
+          "type": "table"
+        },
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "fieldConfig": {
+            "defaults": {
               "color": {
                 "fixedColor": "green",
                 "mode": "fixed"
@@ -575,7 +642,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 157
+            "y": 161
           },
           "id": 2203,
           "options": {
@@ -824,7 +891,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 157
+            "y": 161
           },
           "id": 2204,
           "options": {
@@ -944,7 +1011,7 @@
             "h": 9,
             "w": 24,
             "x": 0,
-            "y": 165
+            "y": 169
           },
           "id": 2205,
           "options": {
@@ -1025,7 +1092,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 182
+            "y": 178
           },
           "id": 2207,
           "options": {
@@ -1092,7 +1159,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 190
+            "y": 186
           },
           "id": 2208,
           "options": {
@@ -1159,7 +1226,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 198
+            "y": 194
           },
           "id": 2209,
           "options": {
@@ -1226,7 +1293,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 206
+            "y": 202
           },
           "id": 2210,
           "options": {
@@ -1293,7 +1360,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 214
+            "y": 210
           },
           "id": 2211,
           "options": {
@@ -1360,7 +1427,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 222
+            "y": 218
           },
           "id": 2212,
           "options": {
@@ -1427,7 +1494,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 222
+            "y": 218
           },
           "id": 2213,
           "options": {
@@ -1494,7 +1561,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 230
+            "y": 226
           },
           "id": 2214,
           "options": {
@@ -1561,7 +1628,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 238
+            "y": 234
           },
           "id": 2215,
           "options": {
@@ -1628,7 +1695,7 @@
             "h": 7,
             "w": 24,
             "x": 0,
-            "y": 246
+            "y": 242
           },
           "id": 2216,
           "options": {
@@ -1692,144 +1759,10 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 4,
+            "h": 8,
             "w": 24,
             "x": 0,
-            "y": 253
-          },
-          "id": 2217,
-          "options": {
-            "cellHeight": "sm",
-            "showHeader": true
-          },
-          "pluginVersion": "12.4.13",
-          "targets": [
-            {
-              "azureLogAnalytics": {
-                "dashboardTime": true,
-                "mode": "raw",
-                "query": "let Paid =\nAppTraces\n| where AppRoleName == \"rtp-sender\"\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Successfully updated paid RTP with\"\n| extend isDifferentPsp = Message contains \"different psp scenario\"\n| extend resourceId = tostring(Properties.resource_id),\n         pspBic = tostring(Properties[\"debtor_service_provider\"])\n| summarize paidTotal = dcountif(resourceId, isnotempty(resourceId)),\n            paidOtherCount = dcountif(resourceId, isDifferentPsp and isnotempty(resourceId)),\n            distinctPsp = dcountif(pspBic, isDifferentPsp and isnotempty(pspBic)),\n            pspList = strcat_array(make_set_if(pspBic, isDifferentPsp and isnotempty(pspBic)), \", \")\n| extend key = 1;\n\nlet Sent =\nAppTraces\n| where AppRoleName == \"rtp-sender\"\n| where $__timeFilter(TimeGenerated)\n| where Message startswith \"Rtp sent successfully with id:\"\n| summarize sentCount = count()\n| extend key = 1;\n\nSent\n| join kind=fullouter Paid on key\n| extend sentCount = coalesce(sentCount, 0),\n         paidTotal = coalesce(paidTotal, 0),\n         paidOtherCount = coalesce(paidOtherCount, 0),\n         distinctPsp = coalesce(distinctPsp, 0),\n         pspList = coalesce(pspList, \"\")\n| extend paidOtherPercentage = iff(paidTotal > 0, round(100.0 * todouble(paidOtherCount) / todouble(paidTotal), 2), 0.0)\n| project [\"RTP inviati\"] = sentCount,\n          [\"RTP pagati (totale)\"] = paidTotal,\n          [\"RTP pagati con PSP diverso\"] = paidOtherCount,\n          [\"PSP distinti\"] = distinctPsp,\n          [\"PSP coinvolti\"] = pspList,\n          [\"% sul totale pagati\"] = paidOtherPercentage",
-                "resources": [
-                  "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
-                ],
-                "resultFormat": "table",
-                "timeColumn": "TimeGenerated"
-              },
-              "datasource": {
-                "type": "grafana-azure-monitor-datasource",
-                "uid": "azure-monitor-oob"
-              },
-              "queryType": "Azure Log Analytics",
-              "refId": "A",
-              "subscription": "$subscription"
-            }
-          ],
-          "title": "RTP pagati tramite altro canale",
-          "type": "table"
-        },
-        {
-          "datasource": {
-            "type": "grafana-azure-monitor-datasource",
-            "uid": "azure-monitor-oob"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "align": "left",
-                "cellOptions": {
-                  "type": "auto"
-                },
-                "filterable": true,
-                "footer": {
-                  "reducers": []
-                },
-                "inspect": false
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "text",
-                    "value": 0
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 257
-          },
-          "id": 2218,
-          "options": {
-            "cellHeight": "sm",
-            "showHeader": true
-          },
-          "pluginVersion": "12.4.13",
-          "targets": [
-            {
-              "azureLogAnalytics": {
-                "dashboardTime": true,
-                "mode": "raw",
-                "query": "AppTraces\n| where AppRoleName == \"rtp-sender\"\n| where $__timeFilter(TimeGenerated)\n| where Message hasprefix \"Successfully got payee name\"\n| parse Message with \"Successfully got payee name \" payeeName \" for the payee id \" payeeId\n| summarize ['RTP Count'] = count(), ['Payee Ids'] = make_set(payeeId, 100) by ['Payee Name'] = tostring(payeeName)\n| order by ['RTP Count'] desc",
-                "resources": [
-                  "/subscriptions/$subscription/resourceGroups/$SrtpMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$SrtpLaw"
-                ],
-                "resultFormat": "table",
-                "timeColumn": "TimeGenerated"
-              },
-              "datasource": {
-                "type": "grafana-azure-monitor-datasource",
-                "uid": "azure-monitor-oob"
-              },
-              "queryType": "Azure Log Analytics",
-              "refId": "A",
-              "subscription": "$subscription"
-            }
-          ],
-          "title": "✅ Successo nel recupero del payee name per payee ID",
-          "type": "table"
-        },
-        {
-          "datasource": {
-            "type": "grafana-azure-monitor-datasource",
-            "uid": "azure-monitor-oob"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "align": "left",
-                "cellOptions": {
-                  "type": "auto"
-                },
-                "filterable": true,
-                "footer": {
-                  "reducers": []
-                },
-                "inspect": false
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "text",
-                    "value": 0
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 257
+            "y": 249
           },
           "id": 2219,
           "options": {
@@ -1896,7 +1829,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 265
+            "y": 257
           },
           "id": 2220,
           "options": {
@@ -1963,7 +1896,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 265
+            "y": 257
           },
           "id": 2221,
           "options": {
@@ -2030,7 +1963,7 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 273
+            "y": 265
           },
           "id": 2222,
           "options": {
@@ -5641,6 +5574,73 @@
             }
           ],
           "title": "Elenco dei mismatch dei certificati",
+          "type": "table"
+        },
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-oob"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "footer": {
+                  "reducers": []
+                },
+                "inspect": false
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "text",
+                    "value": 0
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 418
+          },
+          "id": 2409,
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true
+          },
+          "pluginVersion": "12.4.13",
+          "targets": [
+            {
+              "azureLogAnalytics": {
+                "dashboardTime": true,
+                "mode": "raw",
+                "query": "AzureDiagnostics\n| where $__timeFilter(TimeGenerated)\n| where requestUri_s in ('/rtp/cb/v1/send', '/rtp/cb/v1/cancel')\n| where toint(httpStatus_d) == 500\n| project\n    TimeGenerated,\n    Endpoint = requestUri_s,\n    Status = toint(httpStatus_d),\n    BackendStatus = toint(column_ifexists(\"backendResponseCode_d\", real(null))),\n    ClientIP = column_ifexists(\"clientIP_s\", \"\"),\n    CorrelationId = column_ifexists(\"CorrelationId\", \"\"),\n    Errore = coalesce(column_ifexists(\"lastError_message_s\", \"\"), column_ifexists(\"lastError_reason_s\", \"\"))\n| order by TimeGenerated desc\n| take 200",
+                "resources": [
+                  "/subscriptions/$subscription/resourceGroups/$CoreMonitoringRg/providers/Microsoft.OperationalInsights/workspaces/$CoreLaw"
+                ],
+                "resultFormat": "table",
+                "timeColumn": "TimeGenerated"
+              },
+              "datasource": {
+                "type": "grafana-azure-monitor-datasource",
+                "uid": "azure-monitor-oob"
+              },
+              "queryType": "Azure Log Analytics",
+              "refId": "A",
+              "subscription": "$subscription"
+            }
+          ],
+          "title": "❌ Dettaglio errori 500 sulle callback (Send / Cancel)",
           "type": "table"
         }
       ],
