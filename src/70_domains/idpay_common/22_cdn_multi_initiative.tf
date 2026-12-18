@@ -321,14 +321,14 @@ module "cdn_multi_initiative" {
 
           conditions = [
             {
-              type     = "url_path"
-              operator = "RegEx"
+              type         = "url_path"
+              operator     = "RegEx"
               match_values = ["^/?bonusnotfound/[^/]+(/.*)?$"]
               negate       = false
             },
             {
-              type     = "url_path"
-              operator = "RegEx"
+              type         = "url_path"
+              operator     = "RegEx"
               match_values = ["^/?bonusnotfound/(utente|elenco-prodotti|lista-punti-vendita)$"]
               negate       = true
             },
@@ -355,20 +355,20 @@ module "cdn_multi_initiative" {
 
           conditions = [
             {
-              type     = "url_path"
-              operator = "RegEx"
+              type         = "url_path"
+              operator     = "RegEx"
               match_values = ["^/?([^/]+)(/.*)+$"]
               negate       = false
             },
             {
-              type     = "url_path"
-              operator = "RegEx"
+              type         = "url_path"
+              operator     = "RegEx"
               match_values = ["^/?(${local.multi_initiatives_regex})(/.*)?$"]
               negate       = false
             },
             {
-              type     = "url_path"
-              operator = "RegEx"
+              type         = "url_path"
+              operator     = "RegEx"
               match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})(/.*)?$"]
               negate       = true
             }
