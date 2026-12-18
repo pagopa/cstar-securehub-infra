@@ -125,7 +125,7 @@
           "key": "REGEX",
           "errorKey": "ERROR_CODE_PRODUCT",
           "field": "Codice Prodotto",
-          "value": "^(?!.*[&\"'<>%$:,;=])[\\x20-\\x7E]{0,100}$"
+          "value": "^$|^(?!.*[&\"'<>%$:,;=])(?=.*[^ ])[\\x20-\\x7E]{1,100}$"
         },
         {
           "key": "EQUALS_CATEGORY",
@@ -164,7 +164,7 @@
           "key": "REGEX",
           "errorKey": "ERROR_CODE_PRODUCT",
           "field": "Codice Prodotto",
-          "value": "^(?!.*[&\"'<>%$:,;=])[\\x20-\\x7E]{0,100}$"
+          "value": "^$|^(?!.*[&\"'<>%$:,;=])(?=.*[^ ])[\\x20-\\x7E]{1,100}$"
         },
         {
           "key": "PRODUCT_COUNTRY",
@@ -175,13 +175,13 @@
           "key": "REGEX",
           "errorKey": "ERROR_BRAND",
           "field": "Marca",
-          "value": "^[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
+          "value": "^(?=.*\\S)[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
         },
         {
           "key": "REGEX",
           "errorKey": "ERROR_MODEL",
           "field": "Modello",
-          "value": "^[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
+          "value": "^(?=.*\\S)[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
         }
       ]
     }

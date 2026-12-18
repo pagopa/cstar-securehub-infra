@@ -13,19 +13,7 @@
       "productMapper": "DECODER",
       "inputIdentifierField": "Codice GTIN/EAN"
     },
-    "DTC": {
-      "csvTemplate": "DECODER_STANDARD",
-      "externalChecks": [],
-      "productMapper": "DECODER",
-      "inputIdentifierField": "Codice GTIN/EAN"
-    },
     "DTS": {
-      "csvTemplate": "DECODER_STANDARD",
-      "externalChecks": [],
-      "productMapper": "DECODER",
-      "inputIdentifierField": "Codice GTIN/EAN"
-    },
-    "DTSC": {
       "csvTemplate": "DECODER_STANDARD",
       "externalChecks": [],
       "productMapper": "DECODER",
@@ -55,7 +43,7 @@
           "key": "REGEX",
           "errorKey": "ERROR_CODE_PRODUCT_NOT_NULL",
           "field": "Codice Prodotto",
-          "value": "^(?!.*[&\"'<>%$:,;=])[\\x20-\\x7E]{1,100}$"
+          "value": "^(?!.*[&\"'<>%$:,;=])(?=.*[^ ])[\\x20-\\x7E]{1,100}$"
         },
         {
           "key": "EQUALS_CATEGORY",
@@ -66,13 +54,13 @@
           "key": "REGEX",
           "errorKey": "ERROR_BRAND",
           "field": "Marca",
-          "value": "^[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
+          "value": "^(?=.*\\S)[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
         },
         {
           "key": "REGEX",
           "errorKey": "ERROR_MODEL",
           "field": "Modello",
-          "value": "^[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
+          "value": "^(?=.*\\S)[\\p{L}\\p{N}\\p{P}\\p{S}\\p{Zs}]{1,100}$"
         },
         {
           "key": "REGEX",

@@ -21,7 +21,7 @@ jobs:
           start_folder: "src"
           include_folders: "src/tag_config"
           include_patterns: "src"
-          stopper_folders: "env,tests,api,api_product,helm,argocd,secrets,k8s,k8s-file,workbooks,data_explorer_kql,configs,pos_static_files,cdn,data_factory_pipelines"
+          stopper_folders: "env,tests,api,api_product,helm,argocd,secrets,k8s,k8s-file,workbooks,data_explorer_kql,configs,pos_static_files,cdn,data_factory_pipelines,idpay_onboarding_census_retry,idpay_user_details_report,idpay_reward_trx_conditional_update,rdb_initiatives"
           scan_suffix: ".tf,.tvars,.tpl,.kql,.json"
 
       - name: 👀 See folders downloaded
