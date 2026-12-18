@@ -493,7 +493,7 @@
                         "type": "IntegrationRuntimeReference"
                       },
                       "body": {
-                        "value": "@json(concat('{\"numeroScarico\":', string(item().numeroScarico), ',\"fileName\":\"', concat('E56_', replace(variables('dataScarico'), '-', ''), '_', substring(concat('0000000', string(item().numeroScarico)), length(string(item().numeroScarico)), 7), '.txt'), '\",\"blobPath\":\"', concat('igrue/', pipeline().parameters.initiativeId, '/E56_', replace(variables('dataScarico'), '-', ''), '_', substring(concat('0000000', string(item().numeroScarico)), length(string(item().numeroScarico)), 7), '.txt'), '\",\"numberOfBatches\":', string(item().numberOfBatches), ',\"refundAmountCents\":', string(item().refundAmountCents), ',\"batchIds\":', string(item().batchIds), '}'))",
+                        "value": "@json(concat('{\"numeroScarico\":', string(item().numeroScarico), ',\"fileName\":\"', concat('E56_', replace(variables('dataScarico'), '-', ''), '_', substring(concat('0000000', string(item().numeroScarico)), length(string(item().numeroScarico)), 7), '.txt'), '\",\"blobPath\":\"', concat('initiative/', pipeline().parameters.initiativeId, '/igrue/E56_', replace(variables('dataScarico'), '-', ''), '_', substring(concat('0000000', string(item().numeroScarico)), length(string(item().numeroScarico)), 7), '.txt'), '\",\"numberOfBatches\":', string(item().numberOfBatches), ',\"refundAmountCents\":', string(item().refundAmountCents), ',\"batchIds\":', string(item().batchIds), '}'))",
                         "type": "Expression"
                       }
                     }

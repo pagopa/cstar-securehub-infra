@@ -16,7 +16,7 @@
       "location": {
         "type": "AzureBlobStorageLocation",
         "folderPath": {
-          "value": "@concat('igrue/', dataset().initiativeId)",
+          "value": "@concat('initiative/', dataset().initiativeId, '/igrue')",
           "type": "Expression"
         },
         "container": "refund"

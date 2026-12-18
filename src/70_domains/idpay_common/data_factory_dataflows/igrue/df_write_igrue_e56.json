@@ -91,10 +91,13 @@
         {
           "name": "consentiScritturaE56"
         },
-        {
-          "name": "selezionaPayloadE56"
-        }
-      ],
+          {
+            "name": "selezionaPayloadE56"
+          },
+          {
+            "name": "completaTerminatoreE56"
+          }
+        ],
       "scriptLines": [
         "parameters{",
         "     dataScarico as string,",
