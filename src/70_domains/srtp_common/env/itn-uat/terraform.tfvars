@@ -33,6 +33,6 @@ adx_db_hot_cache_period_days   = 5
 
 aks_foobar_srtp_node_pool_configuration = {
   tier           = "Standard_D4ads"
-  node_count_min = 3,
-  node_count_max = 4,
+  node_count_min = 1,
+  node_count_max = 2,
 }
