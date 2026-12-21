@@ -45,6 +45,49 @@
           "referenceName": "${domain}-Kusto-${domain}-ls",
           "type": "LinkedServiceReference"
         }
+      },
+      {
+        "name": "Push active users to Log Analytics",
+        "description": "Per-PSP snapshot of the active users, read by the srtp_app incident alerts (ADX is private and cannot be queried by Azure Monitor alerts).",
+        "type": "Copy",
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 300
+        },
+        "dependsOn": [
+          {
+            "activity": "Ingest activation success rate daily",
+            "dependencyConditions": [ "Succeeded" ]
+          }
+        ],
+        "typeProperties": {
+          "source": {
+            "type": "AzureDataExplorerSource",
+            "query": "activation_success_rate | summarize ActiveUsers = sum(successful_activations) by Psp = psp | extend TimeGenerated = now(), PipelineRunId = '@{pipeline().RunId}' | project TimeGenerated, Psp, ActiveUsers, PipelineRunId",
+            "queryTimeout": "00:10:00"
+          },
+          "sink": {
+            "type": "RestSink",
+            "requestMethod": "POST",
+            "httpRequestTimeout": "00:05:00",
+            "requestInterval": 10,
+            "writeBatchSize": 1000,
+            "httpCompressionType": "none"
+          },
+          "enableStaging": false
+        },
+        "inputs": [
+          {
+            "referenceName": "${domain}_adx_activation_success_rate_ds",
+            "type": "DatasetReference"
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "${domain}_law_active_users_ds",
+            "type": "DatasetReference"
+          }
+        ]
       }
     ]
   }

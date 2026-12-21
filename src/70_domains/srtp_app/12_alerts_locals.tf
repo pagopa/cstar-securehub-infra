@@ -343,7 +343,8 @@ locals {
 
   # 🧱 Collection of alert groups
   alerts_groups = [
-    local.alerts_rtp
+    local.alerts_rtp,
+    local.alerts_incidents,
   ]
 
   # ✅ Final alerts map ready for consumption

@@ -51,5 +51,7 @@ resource "azurerm_data_factory_pipeline" "pipelines" {
     azurerm_data_factory_linked_custom_service.adf_cosmosdb_linked_service,
     azurerm_data_factory_linked_custom_service.log_analytics_ls,
     azurerm_data_factory_linked_service_kusto.kusto_srtp,
+    azurerm_data_factory_custom_dataset.adx_activation_success_rate_ds,
+    azurerm_data_factory_custom_dataset.law_active_users_ds,
   ]
 }

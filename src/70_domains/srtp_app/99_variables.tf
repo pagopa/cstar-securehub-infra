@@ -63,3 +63,9 @@ variable "srtp_jsm_alerts_enabled" {
     error_message = "Enable SRTP alerts before enabling JSM notifications."
   }
 }
+
+variable "srtp_incident_alerts_enabled" {
+  type        = bool
+  default     = false
+  description = "Enable the incident severity alerts (impact x importance matrix). Rules are created when srtp_alerts_enabled is true, but stay disabled until this flag is set."
+}
