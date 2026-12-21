@@ -353,5 +353,3 @@ variable "igrue_export_initiatives" {
   }))
   default = []
 }
-
-

@@ -136,4 +136,3 @@ igrue_export_initiatives = [
     descrizione_causale      = "CONTRIBUTO DECODER"
   }
 ]
-

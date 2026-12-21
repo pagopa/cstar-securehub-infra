@@ -65,4 +65,3 @@ resource "azapi_resource" "idpay_igrue_payments_export" {
     azapi_resource.df_write_igrue_e56
   ]
 }
-
