@@ -1,8 +1,11 @@
 # general
+
 variable "prefix" {
   type = string
   validation {
-    condition     = length(var.prefix) <= 6
+    condition = (
+      length(var.prefix) <= 6
+    )
     error_message = "Max length is 6 chars."
   }
 }
@@ -14,7 +17,9 @@ variable "env" {
 variable "env_short" {
   type = string
   validation {
-    condition     = length(var.env_short) == 1
+    condition = (
+      length(var.env_short) == 1
+    )
     error_message = "Length must be 1 chars."
   }
 }
@@ -22,7 +27,9 @@ variable "env_short" {
 variable "domain" {
   type = string
   validation {
-    condition     = length(var.domain) <= 12
+    condition = (
+      length(var.domain) <= 12
+    )
     error_message = "Max length is 12 chars."
   }
 }
@@ -35,7 +42,9 @@ variable "location" {
 variable "location_short" {
   type = string
   validation {
-    condition     = length(var.location_short) == 3
+    condition = (
+      length(var.location_short) == 3
+    )
     error_message = "Length must be 3 chars."
   }
   description = "One of wue, neu"
@@ -49,13 +58,18 @@ variable "location_weu" {
 variable "location_short_weu" {
   type = string
   validation {
-    condition     = length(var.location_short_weu) == 3
+    condition = (
+      length(var.location_short_weu) == 3
+    )
     error_message = "Length must be 3 chars."
   }
   description = "One of wue, neu"
 }
 
-# Network
+#
+# 🛜 Network
+#
+
 variable "dns_zone_internal_prefix" {
   type        = string
   description = "The dns subdomain."
@@ -86,6 +100,7 @@ variable "dns_zone_prefix" {
 variable "robots_indexed_paths" {
   type        = list(string)
   description = "List of cdn paths to allow robots index"
+  # default     = []
 }
 
 # Single Page Applications
@@ -106,10 +121,11 @@ variable "single_page_applications_portal_merchants_operator_roots_dirs" {
   description = "spa root dirs"
 }
 
-# Event hub
+## Event hub
 variable "ehns_sku_name" {
   type        = string
   description = "Defines which tier to use."
+  # default     = "Basic"
 }
 
 variable "ehns_capacity" {
@@ -125,36 +141,47 @@ variable "ehns_capacity" {
 variable "ehns_maximum_throughput_units" {
   type        = number
   description = "Specifies the maximum number of throughput units when Auto Inflate is Enabled"
+  # default     = null
 }
 
 variable "ehns_auto_inflate_enabled" {
   type        = bool
   description = "Is Auto Inflate enabled for the EventHub Namespace?"
+  # default     = false
 }
 
 variable "ehns_alerts_enabled" {
   type        = bool
+  # default     = true
   description = "Event hub alerts enabled?"
 }
-
 variable "ehns_metric_alerts" {
   default = {}
+
   description = <<EOD
 Map of name = criteria objects
 EOD
+
   type = map(object({
+    # criteria.*.aggregation to be one of [Average Count Minimum Maximum Total]
     aggregation = string
     metric_name = string
     description = string
+    # criteria.0.operator to be one of [Equals NotEquals GreaterThan GreaterThanOrEqual LessThan LessThanOrEqual]
     operator    = string
     threshold   = number
+    # Possible values are PT1M, PT5M, PT15M, PT30M and PT1H
     frequency   = string
+    # Possible values are PT1M, PT5M, PT15M, PT30M, PT1H, PT6H, PT12H and P1D.
     window_size = string
-    dimension = list(object({
+
+    dimension = list(object(
+      {
       name     = string
       operator = string
       values   = list(string)
-    }))
+      }
+    ))
   }))
 }
 
@@ -166,7 +193,7 @@ variable "service_bus_namespace" {
   })
 }
 
-# External resources
+### External resources
 variable "enable" {
   type = object({
     idpay = object({
@@ -195,13 +222,15 @@ variable "selfcare_welfare_cdn_storage_account_replication_type" {
   description = "Which replication must use the blob storage under cdn"
 }
 
+#
 # AKS
+#
 variable "k8s_kube_config_path_prefix" {
   type    = string
   default = "~/.kube"
 }
 
-# Monitor
+## Monitor
 variable "law_sku" {
   type        = string
   description = "Sku of the Log Analytics Workspace"
@@ -236,13 +265,16 @@ variable "onboarding_census_retention_days" {
   type        = number
   description = "Days after which onboarding census files (CSV with fiscal codes, reports, rejected rows) are deleted"
   default     = 30
+
   validation {
     condition     = var.onboarding_census_retention_days >= 1
     error_message = "onboarding_census_retention_days must be >= 1."
   }
 }
 
+#
 # Postgres Flexible
+#
 variable "idpay_pgflex_params" {
   type = object({
     enabled                                = bool
@@ -317,10 +349,10 @@ variable "multi_initiatives" {
 
 variable "aks_foobar_idpay_node_pool_configuration" {
   type = object({
-    enabled        = optional(bool, true)
-    tier           = string
-    node_count_min = number
-    node_count_max = number
+    enabled        = optional(bool, true),
+    tier           = string,
+    node_count_min = number,
+    node_count_max = number,
   })
 }
 

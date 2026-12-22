@@ -1,17 +1,4 @@
 locals {
-  # Only the SPAs explicitly enabled for each initiative.
-  # Keep the bonusnotfound/utente fallback out of the new routing.
-  multi_configured_spa_routes = flatten([
-    for cfg in var.multi_initiatives : [
-      for spa in cfg.spas : "${cfg.initiative_folder}/${spa}"
-    ]
-  ])
-
-  multi_configured_spa_routes_regex = length(local.multi_configured_spa_routes) > 0 ? join("|", local.multi_configured_spa_routes) : "a^"
-
-  # Legacy routing also rewrites the fallback user SPA.
-  multi_legacy_spa_routes_regex = "${local.multi_configured_spa_routes_regex}|bonusnotfound/utente"
-
   pari_common_rules = {
     # The initiative segment is variable (for example
     # bonuselettrodomestici or bonusdecoder). This rule disables Front Door

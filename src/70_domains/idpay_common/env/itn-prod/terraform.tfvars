@@ -136,7 +136,7 @@ multi_initiatives = [
     initiative_id     = "6b080982eb902584cac87ba1"
     initiative_folder = "bonusvalore"
     initiative_name   = "Bonus Valore"
-    spas              = ["lista-punti-vendita"]
+    spas              = []
     exports = {
       pos = true
     }

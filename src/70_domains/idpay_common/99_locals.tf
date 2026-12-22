@@ -13,7 +13,9 @@ locals {
   # SMTP
   ses_smtp_port = 465
 
-  # Network
+  #
+  # 🌐 Network
+  #
   vnet_legacy_core_rg     = "${local.product}-vnet-rg"
   core_network_rg         = "${local.project_core}-network-rg"
   vnet_spoke_data_rg_name = "${local.project_core}-network-rg"
@@ -50,25 +52,29 @@ locals {
   ########################################
   # PARI DNS Public zone
   ########################################
-  public_dns_zone_pari = "${var.env_short != "p" ? "${var.env}." : ""}pari.${var.external_domain}"
 
-  # KeyVault
+  public_dns_zone_pari = "${var.env_short != "p" ? "${var.env}." : ""}pari.${var.external_domain}"
+  #
+  # 🔑 KeyVault
+  #
   idpay_kv_name    = "${local.project}-kv"
   idpay_kv_rg_name = "${local.project}-security-rg"
 
   kv_core_name                = "${local.product_no_domain}-core-kv"
   kv_core_resource_group_name = "${local.product_no_domain}-core-sec-rg"
-
+  #
   # AKS
+  #
   aks_name                = "${local.product_no_domain}-${var.env}-aks"
   aks_resource_group_name = "${local.product_no_domain}-core-aks-rg"
   aks_api_url             = data.azurerm_kubernetes_cluster.aks.private_fqdn
 
-  # ARGOCD
+
+  ### ARGOCD
   argocd_namespace    = "argocd"
   argocd_internal_url = "argocd.${var.location_short}.${var.dns_zone_internal_prefix}.${var.external_domain}"
 
-  # DNS
+  # 🔎 DNS
   ingress_private_load_balancer_ip = "10.10.1.250"
 
   # AZDO
@@ -83,12 +89,18 @@ locals {
     "azdo-${var.env}-${var.prefix}-app-deploy-v2"
   ]
 
+
+  #
   # Monitoring
+  #
+
   core_monitor_resource_group_name  = "${local.project_core}-monitor-rg"
   core_log_analytics_workspace_name = "${local.project_core}-law"
   core_application_insights_name    = "${local.project_core}-appinsights"
 
+  #
   # APIM
+  #
   apim_name    = "${local.product}-apim"
   apim_rg_name = "${local.product}-api-rg"
 
@@ -171,17 +183,30 @@ locals {
   ]
   multi_products_initiatives_regex = length(local.multi_products_initiatives) > 0 ? join("|", local.multi_products_initiatives) : "a^"
 
-  # SPA routes explicitly enabled per initiative (including elenco-prodotti only if in spas).
-  multi_configured_spa_routes = flatten([
-    for cfg in var.multi_initiatives : [
-      for spa in cfg.spas : "${cfg.initiative_folder}/${spa}"
+  # Group initiatives by enabled SPAs to keep CDN regex compact.
+  multi_spa_groups = {
+    for spa_key in distinct([
+      for cfg in var.multi_initiatives :
+      join(",", sort(cfg.spas))
+      if length(cfg.spas) > 0
+    ]) :
+    spa_key => [
+      for cfg in var.multi_initiatives :
+      cfg.initiative_folder
+      if join(",", sort(cfg.spas)) == spa_key
     ]
-  ])
-  multi_configured_spa_routes_regex = length(local.multi_configured_spa_routes) > 0 ? join("|", local.multi_configured_spa_routes) : "a^"
+  }
+
+  multi_configured_spa_routes_regex = length(local.multi_spa_groups) > 0 ? join("|", [
+    for spa_key, initiatives in local.multi_spa_groups :
+    "(${join("|", initiatives)})/(${replace(spa_key, ",", "|")})"
+  ]) : "a^"
 
   # Legacy rewrite also serves the user fallback; new routing handles it separately.
   multi_legacy_spa_routes_regex = "${local.multi_configured_spa_routes_regex}|bonusnotfound/utente"
 
+  #
   # PostgreSQL
+  #
   idpay_postgresql_database_name = "idpay-database"
 }
