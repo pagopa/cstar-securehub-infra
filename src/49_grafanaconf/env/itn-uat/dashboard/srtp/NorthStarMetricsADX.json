@@ -992,7 +992,7 @@
             }
           },
           "pluginVersion": "7.2.2",
-          "query": "let Tot = in_channel_settlement_rate\n| where $__timeFilter(window_start)\n| summarize sentCount = sum(successful_sends), samePspCount = sum(paid_in_channel)\n| project Tipo = \"Totale\", [\"Totale RTP inviate\"] = sentCount, [\"Pagati tramite stesso PSP (Totale)\"] = samePspCount, [\"PSP BIC\"] = \"\", [\"Pagati tramite stesso PSP\"] = tolong(null);\nlet Det = in_channel_settlement_rate\n| where $__timeFilter(window_start)\n| where paid_in_channel > 0\n| summarize [\"Pagati tramite stesso PSP\"] = sum(paid_in_channel) by [\"PSP BIC\"] = debtor_service_provider\n| project Tipo = \"Dettaglio PSP\", [\"Totale RTP inviate\"] = tolong(null), [\"Pagati tramite stesso PSP (Totale)\"] = tolong(null), [\"PSP BIC\"], [\"Pagati tramite stesso PSP\"];\nTot\n| union Det",
+          "query": "let Tot = in_channel_settlement_rate\n| where $__timeFilter(window_start)\n| summarize sentCount = sum(successful_sends), samePspCount = sum(paid_in_channel)\n| project Tipo = \"Totale\", [\"Totale RTP inviate\"] = sentCount, [\"Pagati tramite stesso PSP (Totale)\"] = samePspCount, [\"PSP BIC\"] = \"\", [\"Pagati tramite stesso PSP\"] = long(null);\nlet Det = in_channel_settlement_rate\n| where $__timeFilter(window_start)\n| where paid_in_channel > 0\n| summarize [\"Pagati tramite stesso PSP\"] = sum(paid_in_channel) by [\"PSP BIC\"] = debtor_service_provider\n| project Tipo = \"Dettaglio PSP\", [\"Totale RTP inviate\"] = long(null), [\"Pagati tramite stesso PSP (Totale)\"] = long(null), [\"PSP BIC\"], [\"Pagati tramite stesso PSP\"];\nTot\n| union Det",
           "querySource": "raw",
           "queryType": "KQL",
           "rawMode": true,
