@@ -177,11 +177,12 @@ locals {
   ]
   multi_pos_initiatives_regex = length(local.multi_pos_initiatives) > 0 ? join("|", local.multi_pos_initiatives) : "a^"
 
-  multi_products_initiatives = [
+  # Initiatives producing product JSON or CSV files handled by the same cache rule.
+  multi_product_data_initiatives = [
     for cfg in var.multi_initiatives : cfg.initiative_folder
-    if cfg.exports.products
+    if cfg.exports.products || cfg.exports.csv != null
   ]
-  multi_products_initiatives_regex = length(local.multi_products_initiatives) > 0 ? join("|", local.multi_products_initiatives) : "a^"
+  multi_product_data_initiatives_regex = length(local.multi_product_data_initiatives) > 0 ? join("|", local.multi_product_data_initiatives) : "a^"
 
   # Group initiatives by enabled SPAs to keep CDN regex compact.
   multi_spa_groups = {

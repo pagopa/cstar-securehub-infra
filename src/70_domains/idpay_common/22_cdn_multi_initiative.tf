@@ -36,7 +36,7 @@ locals {
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?(${local.multi_products_initiatives_regex})/elenco-prodotti/data/(product_export_[^/]+\\.json|export_daily_[^/]+\\.csv)$"]
+          match_values = ["^/?(${local.multi_product_data_initiatives_regex})/elenco-prodotti/data/(product_export_[^/]+\\.json|export_daily_[^/]+\\.csv)$"]
           negate       = false
           transforms   = []
         }
