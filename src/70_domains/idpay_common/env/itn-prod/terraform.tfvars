@@ -97,6 +97,7 @@ idpay_pgflex_params = {
 }
 
 enabled_cdn_multi_initiative = true
+enabled_pari_new_routing     = false
 
 multi_initiatives = [
   {
