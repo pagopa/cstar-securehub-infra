@@ -125,3 +125,23 @@ aks_foobar_idpay_node_pool_configuration = {
 
 bonus_decoder_initiative_id          = "69e0fa95e21efa516c7b8dec"
 bonus_elettrodomestici_initiative_id = "68dd003ccce8c534d1da22bc"
+
+igrue_export_initiatives = [
+  {
+    key                      = "bonusdecoder"
+    initiative_id            = "69e0fa95e21efa516c7b8dec"
+    activated                = true
+    frequency                = "Week"
+    interval                 = 1
+    week_days                = ["Monday"]
+    hours                    = [2]
+    minutes                  = [0]
+    start_time               = "2026-12-18T00:00:00Z"
+    codice_intervento        = "PSCSVILECONOM"
+    codice_fonte_finanziaria = "FSC"
+    codice_gestionale_spesa  = "191"
+    tipo_pagamento           = "03"
+    descrizione_causale      = "CONTRIBUTO DECODER"
+  }
+]
+
