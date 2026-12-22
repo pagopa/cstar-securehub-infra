@@ -356,7 +356,7 @@ locals {
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?bonusnotfound/(utente|elenco-prodotti|lista-punti-vendita)$"]
+          match_values = ["^/?bonusnotfound/(utente|elenco-prodotti|lista-punti-vendita)/?$"]
           negate       = true
         },
         {
