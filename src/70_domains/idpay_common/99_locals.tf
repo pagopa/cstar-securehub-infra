@@ -157,7 +157,11 @@ locals {
     ]
   ])
   multi_initiatives = var.env_short == "p" ? ["bonusdecoder"] : ["bonusdecoder", "bonuselettrodomestici"]
-  multi_fe_spa      = ["utente", "registro-beni", "lista-punti-vendita", "elenco-prodotti"]
+
+  multi_fe_spa = concat(
+    ["utente", "registro-beni", "lista-punti-vendita"],
+    var.enabled_pari_new_routing ? ["elenco-prodotti"] : []
+  )
 
   multi_initiatives_regex = join("|", local.multi_initiatives)
   multi_fe_regex          = join("|", local.multi_fe_spa)
