@@ -11,7 +11,7 @@ locals {
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?(${local.multi_initiatives_regex})/lista-punti-vendita/data/pos_export_[^/]+\\.json$"]
+          match_values = ["^/?(${local.multi_pos_initiatives_regex})/lista-punti-vendita/data/pos_export_[^/]+\\.json$"]
           negate       = false
           transforms   = []
         }
@@ -36,7 +36,7 @@ locals {
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?(${local.multi_initiatives_regex})/elenco-prodotti/data/(product_export_[^/]+\\.json|export_daily_[^/]+\\.csv)$"]
+          match_values = ["^/?(${local.multi_product_data_initiatives_regex})/elenco-prodotti/data/(product_export_[^/]+\\.json|export_daily_[^/]+\\.csv)$"]
           negate       = false
           transforms   = []
         }
@@ -68,7 +68,7 @@ locals {
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?(${local.multi_initiatives_regex}|bonusnotfound)/utente/?$"]
+          match_values = ["^/?(${local.multi_user_initiatives_regex}|bonusnotfound)/utente/?$"]
           negate       = true
         }
       ]
@@ -92,13 +92,13 @@ locals {
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?((${local.multi_initiatives_regex})/(${local.multi_fe_regex})|bonusnotfound/utente)/assets(/.*)?$"]
+          match_values = ["^/?(${local.multi_legacy_spa_routes_regex})/assets(/.*)?$"]
           negate       = true
         },
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?((${local.multi_initiatives_regex})/(${local.multi_fe_regex})|bonusnotfound/utente)(/.*)?$"]
+          match_values = ["^/?(${local.multi_legacy_spa_routes_regex})(/.*)?$"]
           negate       = false
         },
         {
@@ -295,13 +295,13 @@ locals {
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})/assets(/.*)?$"]
+          match_values = ["^/?(${local.multi_configured_spa_routes_regex})/assets(/.*)?$"]
           negate       = true
         },
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})(/.*)?$"]
+          match_values = ["^/?(${local.multi_configured_spa_routes_regex})(/.*)?$"]
           negate       = false
         },
         {
@@ -396,7 +396,7 @@ locals {
         {
           type         = "url_path"
           operator     = "RegEx"
-          match_values = ["^/?(${local.multi_initiatives_regex})/(${local.multi_fe_regex})(/.*)?$"]
+          match_values = ["^/?(${local.multi_configured_spa_routes_regex})(/.*)?$"]
           negate       = true
         }
       ]

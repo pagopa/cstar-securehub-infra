@@ -96,7 +96,7 @@ variable "dns_zone_prefix" {
   description = "The dns subdomain."
 }
 
-#CDN
+# CDN
 variable "robots_indexed_paths" {
   type        = list(string)
   description = "List of cdn paths to allow robots index"
@@ -301,17 +301,50 @@ variable "enabled_pari_new_routing" {
   default     = false
 }
 
-variable "export_initiatives" {
-  description = "List of initiatives for ADF multi-initiative export (CSV, products JSON, POS JSON)."
+variable "multi_initiatives" {
+  description = <<-EOT
+    Initiatives served by the multi-initiative CDN.
+    - key: unique identifier, used in the ADF trigger names and Terraform addresses.
+    - initiative_folder: unique storage/CDN folder, served as /<initiative_folder>/<spa>.
+    - spas: SPAs served (utente, registro-beni, lista-punti-vendita, elenco-prodotti); empty for none.
+    - exports: ADF daily exports enabled for the initiative. csv requires the Key Vault secrets used for the email notification.
+    The position in the list staggers the export hours: append new initiatives at the end and do not reorder existing ones.
+  EOT
   type = list(object({
     key               = string
     initiative_id     = string
     initiative_folder = string
     initiative_name   = string
-    kv_secret_subkey  = string
-    kv_secret_email   = string
+    spas              = list(string)
+    exports = object({
+      csv = optional(object({
+        kv_secret_subkey = string
+        kv_secret_email  = string
+      }))
+      products = optional(bool, false)
+      pos      = optional(bool, false)
+    })
   }))
   default = []
+
+  validation {
+    condition = alltrue([
+      for ini in var.multi_initiatives : alltrue([
+        for spa in ini.spas : contains(["utente", "registro-beni", "lista-punti-vendita", "elenco-prodotti"], spa)
+      ])
+    ])
+    error_message = "spas can only contain utente, registro-beni, lista-punti-vendita and elenco-prodotti."
+  }
+
+  validation {
+    condition     = length(distinct([for ini in var.multi_initiatives : ini.initiative_folder])) == length(var.multi_initiatives)
+    error_message = "initiative_folder must be unique across initiatives."
+  }
+
+  validation {
+    condition     = length(distinct([for ini in var.multi_initiatives : ini.key])) == length(var.multi_initiatives)
+    error_message = "key must be unique across initiatives."
+  }
 }
 
 variable "aks_foobar_idpay_node_pool_configuration" {

@@ -132,7 +132,7 @@ locals {
   monitor_action_group_email_name   = "pari-alerts-email"
   monitor_alert_opsgenie_group_name = "IdpayOpsgenie"
 
-  #Notify URL API email
+  # Notify URL API email
   notify_url = "https://api-io.${data.azurerm_dns_zone.public_cstar.name}/idpay-itn/email-notification/export/notify"
 
   ad_group_rbac = flatten([
@@ -156,15 +156,55 @@ locals {
       }
     ]
   ])
-  multi_initiatives = var.env_short == "p" ? ["bonusdecoder"] : ["bonusdecoder", "bonuselettrodomestici"]
 
-  multi_fe_spa = concat(
-    ["utente", "registro-beni", "lista-punti-vendita"],
-    var.enabled_pari_new_routing ? ["elenco-prodotti"] : []
-  )
+  # Known initiatives, regardless of enabled SPAs or exports.
+  multi_initiatives = [
+    for cfg in var.multi_initiatives : cfg.initiative_folder
+  ]
+  multi_initiatives_regex = length(local.multi_initiatives) > 0 ? join("|", local.multi_initiatives) : "a^"
 
-  multi_initiatives_regex = join("|", local.multi_initiatives)
-  multi_fe_regex          = join("|", local.multi_fe_spa)
+  # Initiatives exposing the user SPA.
+  multi_user_initiatives = [
+    for cfg in var.multi_initiatives : cfg.initiative_folder
+    if contains(cfg.spas, "utente")
+  ]
+  multi_user_initiatives_regex = length(local.multi_user_initiatives) > 0 ? join("|", local.multi_user_initiatives) : "a^"
+
+  # Initiatives producing POS and product exports (independent of SPA availability).
+  multi_pos_initiatives = [
+    for cfg in var.multi_initiatives : cfg.initiative_folder
+    if cfg.exports.pos
+  ]
+  multi_pos_initiatives_regex = length(local.multi_pos_initiatives) > 0 ? join("|", local.multi_pos_initiatives) : "a^"
+
+  # Initiatives producing product JSON or CSV files handled by the same cache rule.
+  multi_product_data_initiatives = [
+    for cfg in var.multi_initiatives : cfg.initiative_folder
+    if cfg.exports.products || cfg.exports.csv != null
+  ]
+  multi_product_data_initiatives_regex = length(local.multi_product_data_initiatives) > 0 ? join("|", local.multi_product_data_initiatives) : "a^"
+
+  # Group initiatives by enabled SPAs to keep CDN regex compact.
+  multi_spa_groups = {
+    for spa_key in distinct([
+      for cfg in var.multi_initiatives :
+      join(",", sort(cfg.spas))
+      if length(cfg.spas) > 0
+    ]) :
+    spa_key => [
+      for cfg in var.multi_initiatives :
+      cfg.initiative_folder
+      if join(",", sort(cfg.spas)) == spa_key
+    ]
+  }
+
+  multi_configured_spa_routes_regex = length(local.multi_spa_groups) > 0 ? join("|", [
+    for spa_key, initiatives in local.multi_spa_groups :
+    "(${join("|", initiatives)})/(${replace(spa_key, ",", "|")})"
+  ]) : "a^"
+
+  # Legacy rewrite also serves the user fallback; new routing handles it separately.
+  multi_legacy_spa_routes_regex = "${local.multi_configured_spa_routes_regex}|bonusnotfound/utente"
 
   #
   # PostgreSQL
