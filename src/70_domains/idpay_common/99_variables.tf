@@ -151,7 +151,7 @@ variable "ehns_auto_inflate_enabled" {
 }
 
 variable "ehns_alerts_enabled" {
-  type        = bool
+  type = bool
   # default     = true
   description = "Event hub alerts enabled?"
 }
@@ -168,18 +168,18 @@ EOD
     metric_name = string
     description = string
     # criteria.0.operator to be one of [Equals NotEquals GreaterThan GreaterThanOrEqual LessThan LessThanOrEqual]
-    operator    = string
-    threshold   = number
+    operator  = string
+    threshold = number
     # Possible values are PT1M, PT5M, PT15M, PT30M and PT1H
-    frequency   = string
+    frequency = string
     # Possible values are PT1M, PT5M, PT15M, PT30M, PT1H, PT6H, PT12H and P1D.
     window_size = string
 
     dimension = list(object(
       {
-      name     = string
-      operator = string
-      values   = list(string)
+        name     = string
+        operator = string
+        values   = list(string)
       }
     ))
   }))
@@ -280,7 +280,7 @@ variable "idpay_pgflex_params" {
     enabled                                = bool
     zone                                   = number
     idh_resource_tier                      = string
-    geo_replication_enabled               = bool
+    geo_replication_enabled                = bool
     pgres_flex_pgbouncer_enabled           = bool
     pgres_flex_diagnostic_settings_enabled = bool
     auto_grow_enabled                      = bool
