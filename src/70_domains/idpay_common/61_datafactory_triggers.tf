@@ -29,13 +29,18 @@ locals {
     name => idx
   }
 
-  # Multi-initiative export: map by key → initiative object and key → idx for schedule offset
-  export_initiatives_indexed = {
-    for idx, ini in var.export_initiatives : ini.key => ini
+  # Multi-initiative export: initiatives with each daily export enabled, keyed by
+  # key. "index" is the position in var.multi_initiatives and staggers the trigger hours.
+  export_csv_initiatives = {
+    for idx, ini in var.multi_initiatives : ini.key => merge(ini, { index = idx }) if ini.exports.csv != null
   }
 
-  export_initiatives_idx = {
-    for idx, ini in var.export_initiatives : ini.key => idx
+  export_products_initiatives = {
+    for idx, ini in var.multi_initiatives : ini.key => merge(ini, { index = idx }) if ini.exports.products
+  }
+
+  export_pos_initiatives = {
+    for idx, ini in var.multi_initiatives : ini.key => merge(ini, { index = idx }) if ini.exports.pos
   }
 }
 
@@ -113,12 +118,12 @@ resource "azurerm_data_factory_trigger_schedule" "daily_triggers_data_vault" {
 
 # ─────────────────────────────────────────────────────────────────
 # Multi-Initiative Export Triggers
-# One set of 3 triggers per initiative declared in var.export_initiatives
+# CSV, products and POS triggers are created per initiative according to var.multi_initiatives[*].exports
 # Schedule offset: CSV at 01:xx, Products at 02:xx, POS at 03:xx
 # ─────────────────────────────────────────────────────────────────
 
 resource "azurerm_data_factory_trigger_schedule" "export_csv_daily" {
-  for_each = local.export_initiatives_indexed
+  for_each = local.export_csv_initiatives
 
   name            = "trigger-idpay_copy_rdb_products_to_csv-${each.key}"
   data_factory_id = data.azurerm_data_factory.data_factory.id
@@ -140,13 +145,13 @@ resource "azurerm_data_factory_trigger_schedule" "export_csv_daily" {
       exportAccountName  = module.cdn_multi_initiative[0].storage_account_name
       notifyUrl          = local.notify_url
       kvUrl              = data.azurerm_key_vault.domain_kv.vault_uri
-      kvSecretName       = each.value.kv_secret_subkey
-      notifyToSecretName = each.value.kv_secret_email
+      kvSecretName       = each.value.exports.csv.kv_secret_subkey
+      notifyToSecretName = each.value.exports.csv.kv_secret_email
     }
   }
 
   schedule {
-    hours   = [1 + local.export_initiatives_idx[each.key]]
+    hours   = [1 + each.value.index]
     minutes = [0]
   }
 
@@ -158,7 +163,7 @@ resource "azurerm_data_factory_trigger_schedule" "export_csv_daily" {
 }
 
 resource "azurerm_data_factory_trigger_schedule" "export_products_daily" {
-  for_each = local.export_initiatives_indexed
+  for_each = local.export_products_initiatives
 
   name            = "trigger-idpay_product_export_daily-${each.key}"
   data_factory_id = data.azurerm_data_factory.data_factory.id
@@ -179,7 +184,7 @@ resource "azurerm_data_factory_trigger_schedule" "export_products_daily" {
   }
 
   schedule {
-    hours   = [2 + local.export_initiatives_idx[each.key]]
+    hours   = [2 + each.value.index]
     minutes = [0]
   }
 
@@ -190,7 +195,7 @@ resource "azurerm_data_factory_trigger_schedule" "export_products_daily" {
 }
 
 resource "azurerm_data_factory_trigger_schedule" "export_pos_daily" {
-  for_each = local.export_initiatives_indexed
+  for_each = local.export_pos_initiatives
 
   name            = "trigger-idpay_pos_export_daily-${each.key}"
   data_factory_id = data.azurerm_data_factory.data_factory.id
@@ -211,7 +216,7 @@ resource "azurerm_data_factory_trigger_schedule" "export_pos_daily" {
   }
 
   schedule {
-    hours   = [3 + local.export_initiatives_idx[each.key]]
+    hours   = [3 + each.value.index]
     minutes = [0]
   }
 

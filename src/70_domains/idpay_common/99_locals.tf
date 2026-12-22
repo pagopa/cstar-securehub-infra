@@ -156,11 +156,20 @@ locals {
       }
     ]
   ])
-  multi_initiatives = var.env_short == "p" ? ["bonusdecoder"] : ["bonusdecoder", "bonuselettrodomestici"]
-  multi_fe_spa      = ["utente", "registro-beni", "lista-punti-vendita"]
-
-  multi_initiatives_regex = join("|", local.multi_initiatives)
-  multi_fe_regex          = join("|", local.multi_fe_spa)
+  # Regex fragments derived from var.multi_initiatives and used by the CDN rulesets.
+  multi_user_initiatives_regex = join("|", [
+    for cfg in var.multi_initiatives : cfg.initiative_folder if contains(cfg.spas, "utente")
+  ])
+  multi_pos_initiatives_regex = join("|", [
+    for cfg in var.multi_initiatives : cfg.initiative_folder if cfg.exports.pos
+  ])
+  multi_products_initiatives_regex = join("|", [
+    for cfg in var.multi_initiatives : cfg.initiative_folder if cfg.exports.products
+  ])
+  multi_spa_routes_regex = join("|", concat(
+    flatten([for cfg in var.multi_initiatives : [for spa in cfg.spas : "${cfg.initiative_folder}/${spa}"]]),
+    ["bonusnotfound/utente"]
+  ))
 
   #
   # PostgreSQL

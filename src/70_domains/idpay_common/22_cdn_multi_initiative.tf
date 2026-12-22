@@ -88,7 +88,7 @@ module "cdn_multi_initiative" {
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?(${local.multi_initiatives_regex})/lista-punti-vendita/data/pos_export_[^/]+\\.json$"]
+              match_values = ["^/?(${local.multi_pos_initiatives_regex})/lista-punti-vendita/data/pos_export_[^/]+\\.json$"]
               negate       = false
               transforms   = []
             }
@@ -113,7 +113,7 @@ module "cdn_multi_initiative" {
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?(${local.multi_initiatives_regex})/elenco-prodotti/data/(product_export_[^/]+\\.json|export_daily_[^/]+\\.csv)$"]
+              match_values = ["^/?(${local.multi_products_initiatives_regex})/elenco-prodotti/data/(product_export_[^/]+\\.json|export_daily_[^/]+\\.csv)$"]
               negate       = false
               transforms   = []
             }
@@ -127,7 +127,7 @@ module "cdn_multi_initiative" {
           ]
         }
 
-        # Redirect only /<bonus>/utente for initiatives not listed in local.multi_initiatives.
+        # Redirect only /<bonus>/utente for initiatives without the "utente" SPA in var.multi_initiatives.
         # Exclude bonusnotfound to prevent redirecting the fallback page to itself.
         "RedirectUnknownUserBonus" = {
           order             = 5
@@ -142,7 +142,7 @@ module "cdn_multi_initiative" {
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?(${local.multi_initiatives_regex}|bonusnotfound)/utente/?$"]
+              match_values = ["^/?(${local.multi_user_initiatives_regex}|bonusnotfound)/utente/?$"]
               negate       = true
             }
           ]
@@ -156,7 +156,7 @@ module "cdn_multi_initiative" {
           }]
         }
 
-        # Serve index.html for known initiative SPAs and bonusnotfound/utente.
+        # Serve known initiative SPAs, POS-only pages and bonusnotfound/utente.
         # Assets and explicit file requests keep their original paths.
         "RewriteInitiativeSpaRouting" = {
           order             = 10
@@ -166,13 +166,13 @@ module "cdn_multi_initiative" {
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?((${local.multi_initiatives_regex})/(${local.multi_fe_regex})|bonusnotfound/utente)/assets(/.*)?$"]
+              match_values = ["^/?(${local.multi_spa_routes_regex})/assets(/.*)?$"]
               negate       = true
             },
             {
               type         = "url_path"
               operator     = "RegEx"
-              match_values = ["^/?((${local.multi_initiatives_regex})/(${local.multi_fe_regex})|bonusnotfound/utente)(/.*)?$"]
+              match_values = ["^/?(${local.multi_spa_routes_regex})(/.*)?$"]
               negate       = false
             },
             {

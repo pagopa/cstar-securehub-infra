@@ -98,22 +98,47 @@ idpay_pgflex_params = {
 
 enabled_cdn_multi_initiative = true
 
-export_initiatives = [
+multi_initiatives = [
   {
     key               = "bonusdecoder"
     initiative_id     = "69e0fa95e21efa516c7b8dec"
     initiative_folder = "bonusdecoder"
     initiative_name   = "Bonus Decoder"
-    kv_secret_subkey  = "apim-idpay-email-export-subkey"
-    kv_secret_email   = "idpay-export-email-mimit"
+    spas              = ["utente", "registro-beni", "lista-punti-vendita"]
+    exports = {
+      csv = {
+        kv_secret_subkey = "apim-idpay-email-export-subkey"
+        kv_secret_email  = "idpay-export-email-mimit"
+      }
+      products = true
+      pos      = true
+    }
   },
+  # Exports are active, but its SPAs are not exposed yet in production.
   {
     key               = "bonuselettrodomestici"
     initiative_id     = "68dd003ccce8c534d1da22bc"
     initiative_folder = "bonuselettrodomestici"
     initiative_name   = "Bonus Elettrodomestici"
-    kv_secret_subkey  = "apim-idpay-email-export-subkey"
-    kv_secret_email   = "idpay-export-email-mimit"
+    spas              = []
+    exports = {
+      csv = {
+        kv_secret_subkey = "apim-idpay-email-export-subkey"
+        kv_secret_email  = "idpay-export-email-mimit"
+      }
+      products = true
+      pos      = true
+    }
+  },
+  {
+    key               = "bonusvalore"
+    initiative_id     = "6b080982eb902584cac87ba1"
+    initiative_folder = "bonusvalore"
+    initiative_name   = "Bonus Valore"
+    spas              = ["lista-punti-vendita"]
+    exports = {
+      pos = true
+    }
   }
 ]
 
