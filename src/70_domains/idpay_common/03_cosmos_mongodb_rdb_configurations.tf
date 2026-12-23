@@ -120,6 +120,18 @@ locals {
         {
           keys   = ["category", "productFileId"]
           unique = false
+        },
+        {
+          keys   = ["initiativeId", "status", "registrationDate"]
+          unique = false
+        },
+        {
+          keys   = ["initiativeId", "organizationId", "category", "registrationDate"]
+          unique = false
+        },
+        {
+          keys   = ["initiativeId", "registrationDate"]
+          unique = false
         }
       ]
     }
