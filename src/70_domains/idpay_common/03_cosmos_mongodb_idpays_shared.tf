@@ -163,6 +163,12 @@ locals {
       ]
     },
     {
+      name                = "payment_initiative_rule"
+      shard_key           = null
+      default_ttl_seconds = null
+      indexes             = [{ keys = ["_id"], unique = true }]
+    },
+    {
       name                = "payment_instrument"
       shard_key           = null
       default_ttl_seconds = null
