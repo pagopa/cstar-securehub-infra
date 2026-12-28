@@ -189,6 +189,49 @@ resource "azurerm_data_factory_trigger_schedule" "export_products_daily" {
   ]
 }
 
+# IGRUE E56 Payments Export Triggers (configurable per initiative, default weekly)
+locals {
+  igrue_export_initiatives_indexed = {
+    for ini in var.igrue_export_initiatives : ini.key => ini
+  }
+}
+
+resource "azurerm_data_factory_trigger_schedule" "igrue_payments_export" {
+  for_each = local.igrue_export_initiatives_indexed
+
+  name            = "trigger-idpay_igrue_payments_export-${each.key}"
+  data_factory_id = data.azurerm_data_factory.data_factory.id
+  activated       = each.value.activated
+  frequency       = each.value.frequency
+  interval        = each.value.interval
+
+  start_time = each.value.start_time
+  time_zone  = "W. Europe Standard Time"
+
+  pipeline {
+    name = azapi_resource.idpay_igrue_payments_export.name
+    parameters = {
+      initiativeId           = each.value.initiative_id
+      codiceIntervento       = each.value.codice_intervento
+      codiceFonteFinanziaria = each.value.codice_fonte_finanziaria
+      codiceGestionaleSpesa  = each.value.codice_gestionale_spesa
+      tipoPagamento          = each.value.tipo_pagamento
+      descrizioneCausale     = each.value.descrizione_causale
+    }
+  }
+
+  schedule {
+    days_of_week = each.value.frequency == "Week" ? each.value.week_days : null
+    hours        = each.value.hours
+    minutes      = each.value.minutes
+  }
+
+  depends_on = [
+    azapi_resource.idpay_igrue_payments_export
+  ]
+}
+
+
 resource "azurerm_data_factory_trigger_schedule" "export_pos_daily" {
   for_each = local.export_initiatives_indexed
 
