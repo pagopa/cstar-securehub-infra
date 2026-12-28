@@ -217,6 +217,7 @@
       {
         "name": "Generate_SAS",
         "type": "WebActivity",
+        "state": "Inactive",
         "onInactiveMarkAs": "Succeeded",
         "dependsOn": [
           {
@@ -276,6 +277,7 @@
       {
         "name": "Get_SubKey",
         "type": "WebActivity",
+        "state": "Inactive",
         "onInactiveMarkAs": "Succeeded",
         "dependsOn": [
           {
@@ -318,6 +320,7 @@
       {
         "name": "Get_NotifyTo",
         "type": "WebActivity",
+        "state": "Inactive",
         "onInactiveMarkAs": "Succeeded",
         "dependsOn": [
           {
@@ -360,6 +363,7 @@
       {
         "name": "Notify_Email_via_MS",
         "type": "WebActivity",
+        "state": "Inactive",
         "onInactiveMarkAs": "Succeeded",
         "dependsOn": [
           {

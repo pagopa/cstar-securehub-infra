@@ -295,6 +295,12 @@ variable "enabled_cdn_multi_initiative" {
   description = "Enable CDN multi-initiative"
 }
 
+variable "enabled_pari_new_routing" {
+  type        = bool
+  description = "Enable new PARI redirect and rewrite rules (BND-2453)"
+  default     = false
+}
+
 variable "export_initiatives" {
   description = "List of initiatives for ADF multi-initiative export (CSV, products JSON, POS JSON)."
   type = list(object({
