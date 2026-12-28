@@ -10,100 +10,13 @@ locals {
   }
 
   alerts_rtp = {
-    # 🚨 Activations failure rate > 50% in the last 30 minutes
-    rtp_activations_failure_rate_alert = {
-      name        = "rtp-activations-failure-rate-alert"
-      description = "Alert when the activation failure rate is strictly greater than 50% in the last 30 minutes"
-      severity    = 0
-      frequency   = 30
-      time_window = 30
-      query       = <<-QUERY
-            AppRequests
-            | where AppRoleName == "rtp-activator"
-            | where Name startswith "POST" and Name contains "activations"
-            | summarize TotalRequests = count(), FailedRequests = countif(Success == false and ResultCode != "409")
-            | extend FailureRate = (todouble(FailedRequests) / todouble(TotalRequests)) * 100
-            | where FailureRate > 50
-          QUERY
-      trigger = {
-        operator  = "GreaterThanOrEqual"
-        threshold = 1
-      }
-      # Use both email and slack for this critical alert
-      action_groups = compact([
-        try(azurerm_monitor_action_group.email[0].id, null),
-        try(azurerm_monitor_action_group.slack[0].id, null)
-      ])
-      email_subject = "[RTP][CRITICAL] Activation Failure Rate > 50%"
-    }
-
-    # 🚨 Deactivations failure rate > 50% in the last 30 minutes
-    rtp_deactivations_failure_rate_alert = {
-      name        = "rtp-deactivations-failure-rate-alert"
-      description = "Alert when the deactivation failure rate is strictly greater than 50% in the last 30 minutes"
-      severity    = 0
-      frequency   = 30
-      time_window = 30
-      query       = <<-QUERY
-            AppRequests
-            | where AppRoleName == "rtp-activator"
-            | where Name has "DELETE" and Name contains "activations"
-            | summarize TotalRequests = count(), FailedRequests = countif(Success == false)
-            | extend FailureRate = (todouble(FailedRequests) / todouble(TotalRequests)) * 100
-            | where FailureRate > 50
-          QUERY
-      trigger = {
-        operator  = "GreaterThanOrEqual"
-        threshold = 1
-      }
-      # Use both email and slack for this critical alert
-      action_groups = compact([
-        try(azurerm_monitor_action_group.email[0].id, null),
-        try(azurerm_monitor_action_group.slack[0].id, null)
-      ])
-      email_subject = "[RTP][CRITICAL] Deactivation Failure Rate > 50%"
-    }
-
-    # 🚨 Takeovers failure rate > 50% in the last 30 minutes
-    rtp_takeovers_failure_rate_alert = {
-      name        = "rtp-takeovers-failure-rate-alert"
-      description = "Alert when the takeover failure rate is strictly greater than 50% in the last 30 minutes"
-      severity    = 0
-      frequency   = 30
-      time_window = 30
-      query       = <<-QUERY
-            let excluded_takeovers = AppTraces
-              | where AppRoleName == "rtp-activator"
-              | where Message startswith "OTP expired due to expiration time exceeded"
-                  or Message startswith "Request rejected due to nonexistent OTP"
-              | summarize by OperationId;
-            AppRequests
-            | where AppRoleName == "rtp-activator"
-            | where Name startswith "POST" and Name contains "takeover"
-            | join kind=leftouter excluded_takeovers on OperationId
-            | summarize TotalRequests = count(), FailedRequests = countif(Success == false and isempty(OperationId1))
-            | extend FailureRate = (todouble(FailedRequests) / todouble(TotalRequests)) * 100
-            | where FailureRate > 50
-          QUERY
-      trigger = {
-        operator  = "GreaterThanOrEqual"
-        threshold = 1
-      }
-      # Use both email and slack for this critical alert
-      action_groups = compact([
-        try(azurerm_monitor_action_group.email[0].id, null),
-        try(azurerm_monitor_action_group.slack[0].id, null)
-      ])
-      email_subject = "[RTP][CRITICAL] Takeover Failure Rate > 50%"
-    }
-
-    # 🚨 0 messages consumed by rtp-consumer in the last 30 minutes
+    # 🚨 0 messages consumed by rtp-consumer in the last 15 minutes
     rtp_consumer_zero_messages_alert = {
       name        = "rtp-consumer-zero-messages-alert"
-      description = "Alert when the rtp-consumer microservice consumes 0 messages in the last 30 minutes"
-      severity    = 1
-      frequency   = 30
-      time_window = 30
+      description = "Alert when the rtp-consumer microservice consumes 0 messages in the last 15 minutes"
+      severity    = 2
+      frequency   = 15
+      time_window = 15
       query       = <<-QUERY
         AppTraces
         | where AppRoleName == "rtp-consumer"
@@ -118,7 +31,7 @@ locals {
         try(azurerm_monitor_action_group.email[0].id, null),
         try(azurerm_monitor_action_group.slack[0].id, null)
       ])
-      email_subject = "[RTP-CONSUMER][WARNING] 0 messages consumed by rtp-consumer in the last 30 minutes"
+      email_subject = "[RTP-CONSUMER][WARNING] 0 messages consumed by rtp-consumer in the last 15 minutes"
     }
 
     # 🚨 GPD Message API 4xx Error

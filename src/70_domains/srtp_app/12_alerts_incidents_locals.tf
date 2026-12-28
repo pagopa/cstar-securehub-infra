@@ -11,8 +11,8 @@ locals {
 
   incident_severity = {
     CRITICO = 0
-    GRAVE   = 1
-    MINORE  = 2
+    GRAVE   = 2
+    MINORE  = 3
   }
 
   incident_action_groups = {
@@ -37,7 +37,6 @@ locals {
     ]
     BASSA = [
       { suffix = "major", level = "GRAVE", min = local.incident_impact_thresholds.high, max = null },
-      { suffix = "minor", level = "MINORE", min = 0, max = local.incident_impact_thresholds.high },
     ]
   }
 
@@ -173,8 +172,8 @@ locals {
   alerts_incidents = merge([
     for type_key, t in local.incident_types : {
       for band in local.incident_bands[t.importance] :
-      "rtp_incident_${type_key}_${band.suffix}_alert" => {
-        name        = "rtp-incident-${replace(type_key, "_", "-")}-${band.suffix}-alert"
+      "${band.suffix == "major" ? "rtp" : "rtp_incident"}_${type_key}_${band.suffix}_alert" => {
+        name        = "${band.suffix == "major" ? "rtp" : "rtp-incident"}-${replace(type_key, "_", "-")}-${band.suffix}-alert"
         description = "Incident ${t.label} (importanza ${t.importance}): impatto utenti ${band.max == null ? "> ${band.min}%" : "> ${band.min}% e <= ${band.max}%"} -> gravita' ${band.level}"
         enabled     = var.srtp_incident_alerts_enabled
         severity    = local.incident_severity[band.level]
@@ -197,6 +196,7 @@ locals {
         }
 
         action_groups = band.level == "MINORE" ? local.incident_action_groups.email_only : local.incident_action_groups.full
+        include_jsm   = band.suffix != "major"
         email_subject = "[${t.component}][${band.level}] ${t.label} - impatto utenti ${band.max == null ? "> ${band.min}%" : "${band.min}-${band.max}%"}"
       }
     }
