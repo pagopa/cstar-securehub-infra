@@ -9,42 +9,25 @@ locals {
     medium = 5
   }
 
-  incident_severity = {
-    CRITICO = 0
-    GRAVE   = 2
-    MINORE  = 3
-  }
-
   incident_action_groups = {
+    slack_only = compact([try(azurerm_monitor_action_group.slack[0].id, null)])
     full = compact([
       try(azurerm_monitor_action_group.email[0].id, null),
       try(azurerm_monitor_action_group.slack[0].id, null)
     ])
-    email_only = compact([
-      try(azurerm_monitor_action_group.email[0].id, null)
-    ])
   }
 
-  incident_bands = {
-    ALTA = [
-      { suffix = "critical", level = "CRITICO", min = local.incident_impact_thresholds.medium, max = null },
-      { suffix = "major", level = "GRAVE", min = 0, max = local.incident_impact_thresholds.medium },
-    ]
-    MEDIA = [
-      { suffix = "critical", level = "CRITICO", min = local.incident_impact_thresholds.high, max = null },
-      { suffix = "major", level = "GRAVE", min = local.incident_impact_thresholds.medium, max = local.incident_impact_thresholds.high },
-      { suffix = "minor", level = "MINORE", min = 0, max = local.incident_impact_thresholds.medium },
-    ]
-    BASSA = [
-      { suffix = "major", level = "GRAVE", min = local.incident_impact_thresholds.high, max = null },
-    ]
-  }
+  # Only the critical band is routed to JSM
+  incident_bands = [
+    { name = "warning", label = "WARNING", severity = 2, min = 0, max = local.incident_impact_thresholds.medium, action_groups = local.incident_action_groups.slack_only, jsm = false },
+    { name = "error", label = "ERROR", severity = 1, min = local.incident_impact_thresholds.medium, max = local.incident_impact_thresholds.high, action_groups = local.incident_action_groups.full, jsm = false },
+    { name = "critical-incident", label = "CRITICAL", severity = 0, min = local.incident_impact_thresholds.high, max = null, action_groups = local.incident_action_groups.full, jsm = true },
+  ]
 
   incident_types = {
     rtp_send = {
       label          = "Invio RTP"
       component      = "RTP-SENDER"
-      importance     = "ALTA"
       data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
       location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
@@ -60,9 +43,12 @@ locals {
     }
 
     rfc_send = {
-      label          = "Invio RFC"
-      component      = "RTP-SENDER"
-      importance     = "BASSA"
+      label     = "Invio RFC"
+      component = "RTP-SENDER"
+      # Exception: a single warning alert above the high threshold, no error/critical alerts
+      bands = [
+        { name = "warning", label = "WARNING", severity = 2, min = local.incident_impact_thresholds.high, max = null, action_groups = local.incident_action_groups.slack_only, jsm = false },
+      ]
       data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
       location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
@@ -80,14 +66,13 @@ locals {
     activation = {
       label          = "Attivazione utente"
       component      = "RTP-ACTIVATOR"
-      importance     = "ALTA"
       data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
       location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
         let failed_activations = materialize(AppRequests
           | where AppRoleName == "rtp-activator"
           | where Name startswith "POST " and Name endswith "/activations"
-          | where ResultCode == "0" or toint(ResultCode) >= 400
+          | where ResultCode == "0" or (toint(ResultCode) >= 400 and ResultCode != "409")
           | distinct OperationId);
         let op_psp = AppTraces
           | where AppRoleName == "rtp-activator"
@@ -117,7 +102,6 @@ locals {
     deactivation = {
       label          = "Disattivazione utente"
       component      = "RTP-ACTIVATOR"
-      importance     = "ALTA"
       data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
       location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
@@ -144,7 +128,6 @@ locals {
     takeover = {
       label          = "Subentro utente"
       component      = "RTP-ACTIVATOR"
-      importance     = "ALTA"
       data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
       location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
@@ -171,12 +154,12 @@ locals {
 
   alerts_incidents = merge([
     for type_key, t in local.incident_types : {
-      for band in local.incident_bands[t.importance] :
-      "${band.suffix == "major" ? "rtp" : "rtp_incident"}_${type_key}_${band.suffix}_alert" => {
-        name        = "${band.suffix == "major" ? "rtp" : "rtp-incident"}-${replace(type_key, "_", "-")}-${band.suffix}-alert"
-        description = "Incident ${t.label} (importanza ${t.importance}): impatto utenti ${band.max == null ? "> ${band.min}%" : "> ${band.min}% e <= ${band.max}%"} -> gravita' ${band.level}"
+      for band in lookup(t, "bands", local.incident_bands) :
+      "rtp_${trimprefix(type_key, "rtp_")}_${replace(band.name, "-", "_")}_alert" => {
+        name        = "rtp-${replace(trimprefix(type_key, "rtp_"), "_", "-")}-${band.name}-alert"
+        description = "Incident ${t.label}: impatto utenti ${band.max == null ? "> ${band.min}%" : "> ${band.min}% e <= ${band.max}%"} -> ${band.label}"
         enabled     = var.srtp_incident_alerts_enabled
-        severity    = local.incident_severity[band.level]
+        severity    = band.severity
         frequency   = local.incident_alert_window
         time_window = local.incident_alert_window
 
@@ -195,9 +178,9 @@ locals {
           threshold = 1
         }
 
-        action_groups = band.level == "MINORE" ? local.incident_action_groups.email_only : local.incident_action_groups.full
-        include_jsm   = band.suffix != "major"
-        email_subject = "[${t.component}][${band.level}] ${t.label} - impatto utenti ${band.max == null ? "> ${band.min}%" : "${band.min}-${band.max}%"}"
+        action_groups = band.action_groups
+        include_jsm   = band.jsm
+        email_subject = "[${t.component}][${band.label}] ${t.label} - impatto utenti ${band.max == null ? "> ${band.min}%" : "${band.min}-${band.max}%"}"
       }
     }
   ]...)
