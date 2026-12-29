@@ -34,6 +34,33 @@ locals {
       email_subject = "[RTP-CONSUMER][WARNING] 0 messages consumed by rtp-consumer in the last 15 minutes"
     }
 
+    # ⚠️ Activations 409 rate > 50% in the last 30 minutes
+    rtp_activation_409_alert = {
+      name        = "rtp-activation-409-alert"
+      description = "Alert when more than 50% of the activation requests return 409 in the last 30 minutes"
+      severity    = 2
+      frequency   = 30
+      time_window = 30
+      query       = <<-QUERY
+        AppRequests
+        | where AppRoleName == "rtp-activator"
+        | where Name startswith "POST " and Name endswith "/activations"
+        | summarize TotalRequests = count(), ConflictRequests = countif(ResultCode == "409")
+        | extend ConflictRate = (todouble(ConflictRequests) / todouble(TotalRequests)) * 100
+        | where ConflictRate > 50
+      QUERY
+      trigger = {
+        operator  = "GreaterThanOrEqual"
+        threshold = 1
+      }
+      # Warning alerts go to slack only
+      action_groups = compact([
+        try(azurerm_monitor_action_group.slack[0].id, null)
+      ])
+      include_jsm   = false
+      email_subject = "[RTP-ACTIVATOR][WARNING] Activation 409 Rate > 50%"
+    }
+
     # 🚨 GPD Message API 4xx Error
     rtp_gpd_message_4xx_alert = {
       name           = "rtp-gpd-message-4xx-alert"
