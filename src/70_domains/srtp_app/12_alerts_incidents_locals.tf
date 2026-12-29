@@ -17,7 +17,7 @@ locals {
     ])
   }
 
-  # Only the critical band is routed to JSM and includes 409 responses (see {{EXCLUDE_409}})
+  # Only the critical band is routed to JSM
   incident_bands = [
     { name = "warning", label = "WARNING", severity = 2, min = 0, max = local.incident_impact_thresholds.medium, action_groups = local.incident_action_groups.slack_only, jsm = false },
     { name = "error", label = "ERROR", severity = 1, min = local.incident_impact_thresholds.medium, max = local.incident_impact_thresholds.high, action_groups = local.incident_action_groups.full, jsm = false },
@@ -69,7 +69,7 @@ locals {
         let failed_activations = materialize(AppRequests
           | where AppRoleName == "rtp-activator"
           | where Name startswith "POST " and Name endswith "/activations"
-          | where ResultCode == "0" or (toint(ResultCode) >= 400{{EXCLUDE_409}})
+          | where ResultCode == "0" or (toint(ResultCode) >= 400 and ResultCode != "409")
           | distinct OperationId);
         let op_psp = AppTraces
           | where AppRoleName == "rtp-activator"
@@ -165,7 +165,7 @@ locals {
 
         query = <<-QUERY
           let TotalActiveUsers = toscalar(${local.incident_active_users} | summarize sum(ActiveUsers));
-          ${chomp(replace(t.impacted_query, "{{EXCLUDE_409}}", band.jsm ? "" : " and ResultCode != \"409\""))}
+          ${chomp(t.impacted_query)}
           | extend ImpactPct = iff(TotalActiveUsers > 0, todouble(ImpactedUsers) * 100.0 / TotalActiveUsers, 0.0)
           | where ImpactPct > ${band.min}${band.max == null ? "" : " and ImpactPct <= ${band.max}"}
         QUERY
