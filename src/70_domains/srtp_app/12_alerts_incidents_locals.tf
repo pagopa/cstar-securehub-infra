@@ -43,9 +43,12 @@ locals {
     }
 
     rfc_send = {
-      label          = "Invio RFC"
-      component      = "RTP-SENDER"
-      critical_only  = true
+      label     = "Invio RFC"
+      component = "RTP-SENDER"
+      # Exception: a single warning alert above the high threshold, no error/critical alerts
+      bands = [
+        { name = "warning", label = "WARNING", severity = 2, min = local.incident_impact_thresholds.high, max = null, action_groups = local.incident_action_groups.slack_only, jsm = false },
+      ]
       data_source_id = data.azurerm_log_analytics_workspace.log_analytics_workspace.id
       location       = data.azurerm_log_analytics_workspace.log_analytics_workspace.location
       impacted_query = <<-QUERY
@@ -151,7 +154,7 @@ locals {
 
   alerts_incidents = merge([
     for type_key, t in local.incident_types : {
-      for band in local.incident_bands :
+      for band in lookup(t, "bands", local.incident_bands) :
       "rtp_${trimprefix(type_key, "rtp_")}_${replace(band.name, "-", "_")}_alert" => {
         name        = "rtp-${replace(trimprefix(type_key, "rtp_"), "_", "-")}-${band.name}-alert"
         description = "Incident ${t.label}: impatto utenti ${band.max == null ? "> ${band.min}%" : "> ${band.min}% e <= ${band.max}%"} -> ${band.label}"
@@ -179,7 +182,6 @@ locals {
         include_jsm   = band.jsm
         email_subject = "[${t.component}][${band.label}] ${t.label} - impatto utenti ${band.max == null ? "> ${band.min}%" : "${band.min}-${band.max}%"}"
       }
-      if band.jsm || !lookup(t, "critical_only", false)
     }
   ]...)
 }
